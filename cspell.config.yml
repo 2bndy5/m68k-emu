@@ -1,0 +1,32 @@
+version: "0.2"
+words:
+  - Adda
+  - Addi
+  - Addq
+  - Addx
+  - Andi
+  - Autovector
+  - Bchg
+  - Bclr
+  - bitfield
+  - Bset
+  - Btst
+  - clippy
+  - Cmpa
+  - Cmpi
+  - Dbcc
+  - Divu
+  - Eori
+  - Moveq
+  - Muls
+  - Mulu
+  - musashi
+  - Nbcd
+  - Negx
+  - postincrement
+  - predecrement
+  - Sbcd
+  - Suba
+  - Subi
+  - Subx
+  - Trapv

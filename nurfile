@@ -1,0 +1,164 @@
+
+# A helper function to display the command being executed.
+#
+# This also prints the elapsed time the command took to execute.
+export def --wrapped run-cmd [...cmd: string] {
+    let app = if (
+        ($cmd | first) == "cargo"
+        or ($cmd | first) == "yarn"
+    ) {
+        ($cmd | first 2) | str join ' '
+    } else if (($cmd | first) == "uv") {
+        mut sub_cmd = $cmd.1
+        if ($sub_cmd == "run") {
+            mut index = 2
+            mut skip_val = false
+            for arg in ($cmd | skip 2) {
+                if ($arg | str starts-with "-") {
+                    $skip_val = true
+                } else if $skip_val {
+                    $skip_val = false
+                } else {
+                    break
+                }
+                $index = $index + 1
+            }
+            if (($cmd | get $index) == "cargo") {
+                $sub_cmd = $cmd | skip $index | first 2 | str join ' '
+            }
+            $sub_cmd
+        } else {
+            ($cmd | first 2) | str join ' '
+        }
+    } else {
+        ($cmd | first)
+    }
+    print $"(ansi blue)\nRunning(ansi reset) ($cmd | str join ' ')"
+    let elapsed = timeit {|| ^($cmd | first) ...($cmd | skip 1)}
+    print $"(ansi magenta)($app) took ($elapsed)(ansi reset)"
+}
+
+# Run unit tests (without generating a report)
+export def "nur test" [
+    --clean (-c) = false, # Clean before testing
+    --no-features (-n) = false, # Do not include features when testing
+] {
+    # run-cmd uv sync --group test
+    if $clean {
+        run-cmd cargo llvm-cov clean
+    }
+    mut cmd = [
+        cargo,
+        llvm-cov,
+        --no-report,
+        --color,
+        always,
+        --lib,
+        --tests,
+    ]
+    if (not $no_features) {
+        $cmd = $cmd | append "--all-features"
+    }
+    run-cmd ...$cmd
+}
+
+# Generate HTML coverage report
+export def "nur test html" [
+    --clean (-c), # Clean before testing
+    --no-features (-n), # Do not include features when testing
+    --open (-o), # Open the built report in your browser.
+] {
+    nur test --clean $clean --no-features $no_features
+    mut cmd = [
+        cargo
+        llvm-cov
+    ]
+    mut args = [
+        report
+        --html
+        --color
+        always
+    ]
+    if (not $no_features) {
+        $cmd = $cmd | append "--all-features"
+    }
+    if $open {
+        $args = $args | append "--open"
+    }
+    run-cmd ...$cmd ...$args
+}
+
+# Generate lcov.info
+#
+# Useful for codecov uploads and VSCode extensions
+# like "Coverage Gutters".
+export def "nur test lcov" [
+    --clean (-c), # Clean before testing
+    --no-features (-n), # Do not include features when testing
+] {
+    nur test --clean $clean --no-features $no_features
+    mut cmd = [
+        cargo
+        llvm-cov
+    ]
+    let args = [
+         report
+         --lcov
+         --output-path
+         lcov.info
+         --color
+         always
+     ]
+     if (not $no_features) {
+         $cmd = $cmd | append "--all-features"
+     }
+    run-cmd ...$cmd ...$args
+}
+
+# Run clippy and rustfmt
+export def "nur lint" [
+    --check (-c), # Only check, do not fix
+    --no-features (-n), # Do not include features when linting
+] {
+    mut clippy = [cargo clippy --all-targets]
+    if (not $no_features) {
+        $clippy = $clippy | append "--all-features"
+    }
+    if $check {
+        $clippy = $clippy | append [-- -D warnings]
+    } else {
+        $clippy = $clippy | append [--fix --allow-dirty --allow-staged]
+    }
+    run-cmd ...$clippy
+    mut fmt = [cargo fmt]
+    if $check {
+        $fmt = $fmt | append "--check"
+    }
+    run-cmd ...$fmt
+}
+
+# Build rust API docs
+def "nur docs" [
+    --open (-o), # open the built docs in the default browser
+] {
+    mut cmd = [
+        "cargo",
+        "doc",
+        "--no-deps",
+    ]
+    if $open {
+        $cmd = $cmd | append "--open"
+    }
+    run-cmd ...$cmd
+}
+
+export def "nur pre-commit" [
+    --all (-a), # Run pre-commit hooks on all files, not just staged files.
+    --upgrade (-U), # Upgrade pre-commit hooks to the latest version.
+] {
+    if $upgrade {
+        run-cmd uvx pre-commit autoupdate
+    }
+    let args = if $all { ["--all-files"] } else { [] }
+    run-cmd uvx pre-commit run ...$args
+}
