@@ -1,5 +1,7 @@
 use bitfield_struct::bitfield;
 
+use crate::M68kError;
+
 #[bitfield(u8, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct EffectiveAddress {
@@ -12,21 +14,21 @@ pub struct EffectiveAddress {
 }
 
 impl EffectiveAddress {
-    pub fn address_mode(&self) -> Option<AddressMode> {
+    pub fn address_mode(&self) -> Result<AddressMode, M68kError> {
         match (self.mode(), self.reg()) {
-            (0b000, reg) => Some(AddressMode::DataRegister(reg)),
-            (0b001, reg) => Some(AddressMode::AddressRegister(reg)),
-            (0b010, reg) => Some(AddressMode::Address(reg)),
-            (0b011, reg) => Some(AddressMode::AddressWithPostIncrement(reg)),
-            (0b100, reg) => Some(AddressMode::AddressWithPreDecrement(reg)),
-            (0b101, reg) => Some(AddressMode::AddressWithDisplacement(reg)),
-            (0b110, reg) => Some(AddressMode::AddressWithIndex(reg)),
-            (0b111, 0b000) => Some(AddressMode::AbsoluteShort),
-            (0b111, 0b001) => Some(AddressMode::AbsoluteLong),
-            (0b111, 0b010) => Some(AddressMode::PCWithDisplacement),
-            (0b111, 0b011) => Some(AddressMode::PCWithIndex),
-            (0b111, 0b100) => Some(AddressMode::Immediate),
-            _ => None,
+            (0b000, reg) => Ok(AddressMode::DataRegister(reg)),
+            (0b001, reg) => Ok(AddressMode::AddressRegister(reg)),
+            (0b010, reg) => Ok(AddressMode::Address(reg)),
+            (0b011, reg) => Ok(AddressMode::AddressWithPostIncrement(reg)),
+            (0b100, reg) => Ok(AddressMode::AddressWithPreDecrement(reg)),
+            (0b101, reg) => Ok(AddressMode::AddressWithDisplacement(reg)),
+            (0b110, reg) => Ok(AddressMode::AddressWithIndex(reg)),
+            (0b111, 0b000) => Ok(AddressMode::AbsoluteShort),
+            (0b111, 0b001) => Ok(AddressMode::AbsoluteLong),
+            (0b111, 0b010) => Ok(AddressMode::PCWithDisplacement),
+            (0b111, 0b011) => Ok(AddressMode::PCWithIndex),
+            (0b111, 0b100) => Ok(AddressMode::Immediate),
+            _ => Err(M68kError::InvalidAddressMode),
         }
     }
 }

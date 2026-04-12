@@ -79,7 +79,7 @@ where
     ) -> Result<u8, M68kError> {
         let bit_number = self.registers.data[opcode.data_reg() as usize];
         self.execute_bit_ea_common(
-            opcode.ea().address_mode(),
+            opcode.ea().address_mode()?,
             bit_number,
             bit_op,
             opcode.into_bits(),
@@ -94,7 +94,7 @@ where
     ) -> Result<u8, M68kError> {
         let bit_number = self.bus.read_16(self.registers.pc.wrapping_add(2))? as u32;
         self.execute_bit_ea_common(
-            opcode.ea().address_mode(),
+            opcode.ea().address_mode()?,
             bit_number,
             bit_op,
             opcode.into_bits() as u16,
@@ -104,14 +104,12 @@ where
 
     fn execute_bit_ea_common(
         &mut self,
-        address_mode: Option<AddressMode>,
+        address_mode: AddressMode,
         bit_number: u32,
         bit_op: BitOpKind,
         opcode_bits: u16,
         extension_offset: u32,
     ) -> Result<u8, M68kError> {
-        let address_mode = address_mode.ok_or(M68kError::UnsupportedOpCode(opcode_bits))?;
-
         match address_mode {
             AddressMode::DataRegister(reg) => {
                 let index = reg as usize;

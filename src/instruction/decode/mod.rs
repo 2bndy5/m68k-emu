@@ -5,6 +5,9 @@ use super::{
 mod kind;
 use kind::*;
 
+/// Decode a 16 bit (big-endian) instruction into an [`OpCode`].
+///
+/// Returns [`None`] if the instruction is invalid or not supported by this emulator.
 pub fn decode_instruction(instruction: u16) -> Option<OpCode> {
     let op_code_kind = OpCodeKind::from_u8((instruction >> 12) as u8)?;
 

@@ -3,7 +3,7 @@
 ## Constraints and guidelines
 
 - Our primary sources of truth are
-  1. reference manuals [in truths/docs/)](/truths/docs).
+  1. reference manuals [in truths/docs/](/truths/docs).
      includes a helpful link to a repo of MD docs in
      [truths/docs/README](truths/docs/README.md).
   2. The Musashi emulator written in C resides as a
@@ -39,7 +39,7 @@
 ## Inspecting integration tests assets
 
 The integration tests use the git submodule located
-[tests/single_step_assets](tests/single-step-assets).
+[tests/single-step-assets](tests/single-step-assets).
 The assets (tests/single-step-assets/v1/*.json.bin) are used
 directly in the integration tests.
 They define the known-good states before and after a single step.

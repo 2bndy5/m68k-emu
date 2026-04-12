@@ -48,7 +48,7 @@ where
 
     pub(crate) fn execute_dbcc(&mut self, opcode: SccDbccOpcode) -> Result<u8, M68kError> {
         let opcode_bits = opcode.into_bits();
-        let Some(AddressMode::AddressRegister(data_reg)) = opcode.ea().address_mode() else {
+        let Ok(AddressMode::AddressRegister(data_reg)) = opcode.ea().address_mode() else {
             return Err(M68kError::UnsupportedOpCode(opcode_bits));
         };
 
@@ -95,7 +95,7 @@ where
         opcode: SccDbccOpcode,
     ) -> Result<(SccTarget, u32, AddressMode), M68kError> {
         let opcode_bits = opcode.into_bits();
-        let Some(mode) = opcode.ea().address_mode() else {
+        let Ok(mode) = opcode.ea().address_mode() else {
             return Err(M68kError::UnsupportedOpCode(opcode_bits));
         };
 

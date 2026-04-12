@@ -18,7 +18,7 @@ where
         let opcode_bits = opcode.into_bits();
         let size = opcode.size();
         let (source_raw, extension_words, memory_source) = match self.read_address_op_source(
-            opcode.ea().address_mode(),
+            opcode.ea().address_mode()?,
             &size,
             opcode_bits,
             AddressErrorProfile::Cmpa,
@@ -57,7 +57,7 @@ where
         let opcode_bits = opcode.into_bits();
         let size = opcode.size();
         let (source_raw, extension_words, memory_source) = match self.read_address_op_source(
-            opcode.ea().address_mode(),
+            opcode.ea().address_mode()?,
             &size,
             opcode_bits,
             AddressErrorProfile::AddaSuba,
@@ -78,13 +78,11 @@ where
 
     fn read_address_op_source(
         &mut self,
-        address_mode: Option<AddressMode>,
+        address_mode: AddressMode,
         size: &Size,
         opcode_bits: u16,
         address_error_profile: AddressErrorProfile,
     ) -> Result<ExecutorFlow<(u32, u32, bool)>, M68kError> {
-        let address_mode = address_mode.ok_or(M68kError::UnsupportedOpCode(opcode_bits))?;
-
         match address_mode {
             AddressMode::DataRegister(reg) => Ok(ExecutorFlow::Completed((
                 read_register_sized(self.registers.data[reg as usize], size),

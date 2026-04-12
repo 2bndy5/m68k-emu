@@ -1,5 +1,5 @@
 use crate::{
-    ControlCodeRegister, M68k, M68kBus, M68kError,
+    ControlCodeRegister, M68k, M68kBus, M68kDebugger, M68kError,
     instruction::{AddressMode, SingleEaSizeOpcode, Size},
 };
 
@@ -15,7 +15,7 @@ enum UnaryEaOp {
 impl<B, D> M68k<B, D>
 where
     B: M68kBus,
-    D: crate::M68kDebugger,
+    D: M68kDebugger,
 {
     pub(crate) fn execute_negx(&mut self, opcode: SingleEaSizeOpcode) -> Result<u8, M68kError> {
         self.execute_single_ea_size(opcode, UnaryEaOp::Negx)
@@ -42,10 +42,7 @@ where
         opcode: SingleEaSizeOpcode,
         op: UnaryEaOp,
     ) -> Result<u8, M68kError> {
-        let address_mode = opcode
-            .ea()
-            .address_mode()
-            .ok_or(M68kError::UnsupportedOpCode(op.opcode_bits(opcode)))?;
+        let address_mode = opcode.ea().address_mode()?;
         let size = opcode.size();
 
         match address_mode {

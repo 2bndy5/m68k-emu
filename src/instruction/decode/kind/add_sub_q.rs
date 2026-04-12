@@ -9,9 +9,8 @@ pub fn decode(instruction: u16) -> Option<OpCode> {
         }
         return Some(OpCode::Scc(SccDbccOpcode::from_bits(instruction)));
     }
-    let data_mode = ((instruction >> 6) & 1) == 0;
-    if data_mode {
-        return Some(OpCode::Subq(AddSubQuickOpcode::from_bits(instruction)));
+    if ((instruction >> 8) & 1) == 0 {
+        return Some(OpCode::Addq(AddSubQuickOpcode::from_bits(instruction)));
     }
-    Some(OpCode::Addq(AddSubQuickOpcode::from_bits(instruction)))
+    Some(OpCode::Subq(AddSubQuickOpcode::from_bits(instruction)))
 }

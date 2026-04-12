@@ -45,8 +45,9 @@ where
 
         match opcode.direction() {
             OperationOrder::EaToDn => {
+                let address_mode = opcode.ea().address_mode()?;
                 let (source, extension_words) =
-                    match self.read_ea_value(opcode.ea().address_mode(), &size, opcode_bits)? {
+                    match self.read_ea_value(address_mode, &size, opcode_bits)? {
                         ExecutorFlow::Completed(result) => result,
                         ExecutorFlow::AddressError(cycles) => return Ok(cycles),
                     };
@@ -69,10 +70,7 @@ where
 
                 Ok(cycles_by_size_memory(
                     &size,
-                    opcode
-                        .ea()
-                        .address_mode()
-                        .is_some_and(|mode| !matches!(mode, AddressMode::DataRegister(_))),
+                    !matches!(address_mode, AddressMode::DataRegister(_)),
                     4,
                     8,
                     8,
@@ -81,11 +79,14 @@ where
             }
             OperationOrder::DnToEa => {
                 let source = size.mask_value(self.registers.data[data_reg]);
-                let (destination, target, extension_words) =
-                    match self.read_write_target(opcode.ea().address_mode(), &size, opcode_bits)? {
-                        ExecutorFlow::Completed(result) => result,
-                        ExecutorFlow::AddressError(cycles) => return Ok(cycles),
-                    };
+                let (destination, target, extension_words) = match self.read_write_target(
+                    opcode.ea().address_mode()?,
+                    &size,
+                    opcode_bits,
+                )? {
+                    ExecutorFlow::Completed(result) => result,
+                    ExecutorFlow::AddressError(cycles) => return Ok(cycles),
+                };
                 let result = arithmetic.apply(destination, source, &size);
                 if let ExecutorFlow::AddressError(cycles) =
                     self.write_target(target, result, &size, opcode_bits)?
@@ -130,8 +131,9 @@ where
                 Err(M68kError::UnsupportedOpCode(opcode_bits))
             }
             OperationOrder::EaToDn => {
+                let address_mode = opcode.ea().address_mode()?;
                 let (source, extension_words) =
-                    match self.read_ea_value(opcode.ea().address_mode(), &size, opcode_bits)? {
+                    match self.read_ea_value(address_mode, &size, opcode_bits)? {
                         ExecutorFlow::Completed(result) => result,
                         ExecutorFlow::AddressError(cycles) => return Ok(cycles),
                     };
@@ -152,10 +154,7 @@ where
 
                 Ok(cycles_by_size_memory(
                     &size,
-                    opcode
-                        .ea()
-                        .address_mode()
-                        .is_some_and(|mode| !matches!(mode, AddressMode::DataRegister(_))),
+                    !matches!(address_mode, AddressMode::DataRegister(_)),
                     4,
                     8,
                     8,
@@ -164,11 +163,14 @@ where
             }
             OperationOrder::DnToEa => {
                 let source = size.mask_value(self.registers.data[data_reg]);
-                let (destination, target, extension_words) =
-                    match self.read_write_target(opcode.ea().address_mode(), &size, opcode_bits)? {
-                        ExecutorFlow::Completed(result) => result,
-                        ExecutorFlow::AddressError(cycles) => return Ok(cycles),
-                    };
+                let (destination, target, extension_words) = match self.read_write_target(
+                    opcode.ea().address_mode()?,
+                    &size,
+                    opcode_bits,
+                )? {
+                    ExecutorFlow::Completed(result) => result,
+                    ExecutorFlow::AddressError(cycles) => return Ok(cycles),
+                };
                 let result = logical.apply(destination, source, &size);
                 if let ExecutorFlow::AddressError(cycles) =
                     self.write_target(target, result, &size, opcode_bits)?
@@ -206,9 +208,10 @@ where
         if matches!(opcode.direction(), OperationOrder::DnToEa) {
             return Err(M68kError::UnsupportedOpCode(opcode_bits));
         }
+        let address_mode = opcode.ea().address_mode()?;
 
         let (source, extension_words) =
-            match self.read_ea_value(opcode.ea().address_mode(), &size, opcode_bits)? {
+            match self.read_ea_value(address_mode, &size, opcode_bits)? {
                 ExecutorFlow::Completed(result) => result,
                 ExecutorFlow::AddressError(cycles) => return Ok(cycles),
             };
@@ -229,10 +232,7 @@ where
 
         Ok(cycles_by_size_memory(
             &size,
-            opcode
-                .ea()
-                .address_mode()
-                .is_some_and(|mode| !matches!(mode, AddressMode::DataRegister(_))),
+            !matches!(address_mode, AddressMode::DataRegister(_)),
             4,
             8,
             8,
@@ -242,12 +242,10 @@ where
 
     fn read_ea_value(
         &mut self,
-        address_mode: Option<AddressMode>,
+        address_mode: AddressMode,
         size: &Size,
         opcode_bits: u16,
     ) -> Result<ExecutorFlow<(u32, u32)>, M68kError> {
-        let address_mode = address_mode.ok_or(M68kError::UnsupportedOpCode(opcode_bits))?;
-
         match address_mode {
             AddressMode::DataRegister(reg) => Ok(ExecutorFlow::Completed((
                 size.mask_value(self.registers.data[reg as usize]),
@@ -325,12 +323,10 @@ where
 
     fn read_write_target(
         &mut self,
-        address_mode: Option<AddressMode>,
+        address_mode: AddressMode,
         size: &Size,
         opcode_bits: u16,
     ) -> Result<ExecutorFlow<(u32, WriteTarget, u32)>, M68kError> {
-        let address_mode = address_mode.ok_or(M68kError::UnsupportedOpCode(opcode_bits))?;
-
         match address_mode {
             AddressMode::DataRegister(reg) => {
                 let index = reg as usize;

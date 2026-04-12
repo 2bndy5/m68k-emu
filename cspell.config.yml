@@ -17,12 +17,16 @@ words:
   - Dbcc
   - Divu
   - Eori
+  - FTRA
+  - LPSTOP
+  - movem
   - Moveq
   - Muls
   - Mulu
   - musashi
   - Nbcd
   - Negx
+  - nurfile
   - postincrement
   - predecrement
   - Sbcd

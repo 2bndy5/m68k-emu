@@ -1,6 +1,7 @@
 use super::opcode::{ArithmeticExtendMode, Size};
 use bitfield_struct::bitfield;
 
+/// This word sometimes accompanies an instruction to describe its operands.
 #[bitfield(u16, order = Msb)]
 pub struct BriefExtensionWord {
     #[bits(1, from = ArithmeticExtendMode::from_flag, into = ArithmeticExtendMode::as_flag)]
@@ -85,19 +86,31 @@ pub struct FullExtensionWord {
     outer_displacement_size: OuterDisplacementSize,
 }
 
+/// The scale factor for index registers in a full extension word.
 #[derive(Debug, PartialEq, Eq)]
-pub struct ScaleFactor(u8);
+pub struct ScaleFactor(pub u8);
 
 impl ScaleFactor {
+    /// Convert into the binary representation used in the opcode.
     pub const fn as_u8(self) -> u8 {
-        if self.0 == 1 { 0 } else { self.0 >> 1 }
+        match self.0 {
+            1 => 0,
+            8 => 0b11,
+            _ => self.0 >> 1,
+        }
     }
 
+    /// Convert from the binary representation used in the opcode.
     pub const fn from_u8(value: u8) -> Self {
-        Self(if value == 1 { 0 } else { value >> 1 })
+        match value & 0b11 {
+            0 => Self(1),
+            0b11 => Self(8),
+            _ => Self(value << 1),
+        }
     }
 }
 
+/// The size of an optional outer displacement in a full extension word.
 #[derive(Debug, PartialEq, Eq)]
 pub enum OuterDisplacementSize {
     Null,
@@ -106,6 +119,7 @@ pub enum OuterDisplacementSize {
 }
 
 impl OuterDisplacementSize {
+    /// Convert from the binary representation used in the opcode.
     pub const fn from_u8(value: u8) -> Self {
         match value {
             2 => Self::Word,
@@ -114,6 +128,7 @@ impl OuterDisplacementSize {
         }
     }
 
+    /// Convert into the binary representation used in the opcode.
     pub const fn as_u8(self) -> u8 {
         match self {
             Self::Null => 0,

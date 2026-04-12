@@ -56,9 +56,7 @@ where
         consumed_words: u32,
         error_profile: MoveAddressErrorProfile,
     ) -> Result<MoveExecFlow<(u32, u32)>, M68kError> {
-        let address_mode = ea
-            .address_mode()
-            .ok_or(M68kError::UnsupportedOpCode(opcode_bits))?;
+        let address_mode = ea.address_mode()?;
         let base_pc = self.extension_base_pc(consumed_words);
         let source_error_ctx = |address_mode| MoveAddressErrorContext {
             size,
@@ -173,9 +171,7 @@ where
         opcode_bits: u16,
         consumed_words: u32,
     ) -> Result<(MoveWriteTarget, u32), M68kError> {
-        let address_mode = ea
-            .address_mode()
-            .ok_or(M68kError::UnsupportedOpCode(opcode_bits))?;
+        let address_mode = ea.address_mode()?;
         let base_pc = self.extension_base_pc(consumed_words);
 
         match address_mode {
@@ -449,18 +445,21 @@ pub(super) fn sign_extend_word(value: u32) -> u32 {
 }
 
 pub(super) fn source_mode_reads_memory(mode: Option<AddressMode>) -> bool {
-    matches!(
-        mode,
-        Some(AddressMode::Address(_))
-            | Some(AddressMode::AddressWithPostIncrement(_))
-            | Some(AddressMode::AddressWithPreDecrement(_))
-            | Some(AddressMode::AddressWithDisplacement(_))
-            | Some(AddressMode::AddressWithIndex(_))
-            | Some(AddressMode::AbsoluteShort)
-            | Some(AddressMode::AbsoluteLong)
-            | Some(AddressMode::PCWithDisplacement)
-            | Some(AddressMode::PCWithIndex)
-    )
+    mode.map(|m| {
+        matches!(
+            m,
+            AddressMode::Address(_)
+                | AddressMode::AddressWithPostIncrement(_)
+                | AddressMode::AddressWithPreDecrement(_)
+                | AddressMode::AddressWithDisplacement(_)
+                | AddressMode::AddressWithIndex(_)
+                | AddressMode::AbsoluteShort
+                | AddressMode::AbsoluteLong
+                | AddressMode::PCWithDisplacement
+                | AddressMode::PCWithIndex
+        )
+    })
+    .unwrap_or(false)
 }
 
 impl<B, D> M68k<B, D>

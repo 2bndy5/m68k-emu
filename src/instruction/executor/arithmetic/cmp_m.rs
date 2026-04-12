@@ -13,7 +13,7 @@ where
     pub(crate) fn execute_cmp_m(&mut self, opcode: CmpMOpCode) -> Result<u8, M68kError> {
         let opcode_bits = opcode.into_bits();
         let size = opcode.size();
-        let Some(AddressMode::AddressRegister(source_reg)) = opcode.ea().address_mode() else {
+        let Ok(AddressMode::AddressRegister(source_reg)) = opcode.ea().address_mode() else {
             return Err(M68kError::UnsupportedOpCode(opcode_bits));
         };
         let destination_reg = opcode.reg_other();

@@ -1,3 +1,4 @@
+use super::common::{MoveAddressErrorProfile, MoveExecFlow};
 use crate::{M68k, M68kBus, M68kError, instruction::LeaChkOpcode};
 
 impl<B, D> M68k<B, D>
@@ -24,16 +25,11 @@ where
         let opcode_bits = opcode.into_bits();
 
         // Read the bounds value from the effective address
-        let (bounds, extension_words) = match self.read_move_source(
-            ea,
-            &size,
-            opcode_bits,
-            0,
-            super::common::MoveAddressErrorProfile::Chk,
-        )? {
-            super::common::MoveExecFlow::Completed(v) => v,
-            super::common::MoveExecFlow::AddressError(cycles) => return Ok(cycles),
-        };
+        let (bounds, extension_words) =
+            match self.read_move_source(ea, &size, opcode_bits, 0, MoveAddressErrorProfile::Chk)? {
+                MoveExecFlow::Completed(v) => v,
+                MoveExecFlow::AddressError(cycles) => return Ok(cycles),
+            };
 
         let value = self.registers.data[reg];
         let bounds_signed = (bounds as u16 as i16) as i32;
@@ -69,9 +65,7 @@ where
         ea: crate::instruction::EffectiveAddress,
         opcode_bits: u16,
     ) -> Result<(u32, u32), M68kError> {
-        let mode = ea
-            .address_mode()
-            .ok_or(M68kError::UnsupportedOpCode(opcode_bits))?;
+        let mode = ea.address_mode()?;
 
         self.resolve_address_mode_at(mode, self.extension_base_pc(0), opcode_bits, true)
     }

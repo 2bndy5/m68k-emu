@@ -22,15 +22,11 @@ where
         arithmetic: QuickArithmetic,
     ) -> Result<u8, M68kError> {
         let quick_value = quick_immediate(opcode.data()) as u32;
-        let extension_words = opcode
-            .ea()
-            .address_mode()
-            .as_ref()
-            .map(|mode| mode.extension_word_count())
-            .unwrap_or(0);
+        let address_mode = opcode.ea().address_mode()?;
+        let extension_words = address_mode.extension_word_count();
 
-        match opcode.ea().address_mode() {
-            Some(AddressMode::DataRegister(reg)) => {
+        match address_mode {
+            AddressMode::DataRegister(reg) => {
                 let destination = self.registers.data[reg as usize];
                 let result = arithmetic.apply(destination, quick_value, &opcode.size());
                 self.write_data_register_sized(reg as usize, &opcode.size(), result);
@@ -47,7 +43,7 @@ where
                 self.registers.pc = self.registers.pc.wrapping_add(2);
                 Ok(4)
             }
-            Some(AddressMode::AddressRegister(reg)) => {
+            AddressMode::AddressRegister(reg) => {
                 if matches!(opcode.size(), Size::Byte) {
                     return Err(M68kError::UnsupportedOpCode(opcode.into_bits()));
                 }
@@ -59,7 +55,7 @@ where
                 self.registers.pc = self.registers.pc.wrapping_add(2);
                 Ok(4)
             }
-            Some(address_mode) => {
+            address_mode => {
                 let address = self.resolve_data_alterable_address(
                     address_mode,
                     opcode.size(),
@@ -81,7 +77,6 @@ where
                 self.advance_pc_by_words(extension_words);
                 Ok(8)
             }
-            None => Err(M68kError::UnsupportedOpCode(opcode.into_bits())),
         }
     }
 

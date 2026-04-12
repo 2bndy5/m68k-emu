@@ -155,10 +155,7 @@ where
         opcode: DivMulEaOpcode,
     ) -> Result<ExecutorFlow<(u16, u32)>, M68kError> {
         let opcode_bits = opcode.into_bits();
-        let address_mode = opcode
-            .ea()
-            .address_mode()
-            .ok_or(M68kError::UnsupportedOpCode(opcode_bits))?;
+        let address_mode = opcode.ea().address_mode()?;
 
         match address_mode {
             AddressMode::DataRegister(reg) => Ok(ExecutorFlow::Completed((

@@ -45,6 +45,9 @@ pub fn decode(instruction: u16) -> Option<OpCode> {
                 (0b100, false, 0b11) => Some(OpCode::BsetStatic(StaticBitEaOpcode::from_bits(
                     (instruction & 0xFF) as u8,
                 ))),
+                (_, true, _) if (instruction >> 3) & 7 == 1 => {
+                    Some(OpCode::MoveP(MovePOpcode::from_bits(instruction)))
+                }
                 (_, true, 0b00) => Some(OpCode::BtstDynamic(DynamicBitEaOpcode::from_bits(
                     instruction,
                 ))),
@@ -57,9 +60,6 @@ pub fn decode(instruction: u16) -> Option<OpCode> {
                 (_, true, 0b11) => Some(OpCode::BsetDynamic(DynamicBitEaOpcode::from_bits(
                     instruction,
                 ))),
-                (_, true, _) if (instruction >> 3) & 7 == 1 => {
-                    Some(OpCode::MoveP(MovePOpcode::from_bits(instruction)))
-                }
                 _ => None,
             }
         }

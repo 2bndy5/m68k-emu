@@ -45,10 +45,7 @@ where
     ) -> Result<Option<u8>, M68kError> {
         let bytes = size.as_bytes();
 
-        match ea
-            .address_mode()
-            .ok_or(M68kError::UnsupportedOpCode(opcode_bits))?
-        {
+        match ea.address_mode()? {
             // Predecrement: reversed register order, update An after.
             AddressMode::AddressWithPreDecrement(reg) => {
                 let index = reg as usize;
@@ -165,10 +162,7 @@ where
     ) -> Result<Option<u8>, M68kError> {
         let bytes = size.as_bytes();
 
-        match ea
-            .address_mode()
-            .ok_or(M68kError::UnsupportedOpCode(opcode_bits))?
-        {
+        match ea.address_mode()? {
             // Post-increment: update An after all transfers.
             AddressMode::AddressWithPostIncrement(reg) => {
                 let index = reg as usize;
@@ -296,7 +290,7 @@ where
     }
 
     /// Read one MOVEM value from memory.  Word values are sign-extended per
-    /// the M68000 specification (and Musashi's MAKE_INT_16 behaviour).
+    /// the M68000 specification (and Musashi's MAKE_INT_16 behavior).
     fn movem_read_value(
         &mut self,
         address: u32,

@@ -1,3 +1,4 @@
+use crate::state::M68kState;
 use crate::{M68k, M68kBus, M68kError};
 
 /// Exception vectors defined for the M68000 family.
@@ -142,6 +143,11 @@ where
         vector: ExceptionVector,
         stacked_pc: u32,
     ) -> Result<u8, M68kError> {
+        // If the CPU was stopped (STOP), resume it first so the PC
+        // advances past the STOP instruction before stacking the
+        // exception frame — mirrors WinUAE's `m68k_resumestopped()`. spell-checker: disable-line
+        self.resume_stopped();
+
         let old_sr = self.registers.status.into_bits();
         self.debugger.on_exception(vector, stacked_pc, old_sr);
         self.enter_exception_supervisor_state();
@@ -185,6 +191,9 @@ where
         old_sr: u16,
         old_pc: u32,
     ) -> Result<(), M68kError> {
+        // Resume from STOP if necessary before stacking the address-error frame.
+        self.resume_stopped();
+
         let new_ssp = self.registers.ssp.wrapping_sub(14);
         self.registers.ssp = new_ssp;
 
@@ -219,6 +228,21 @@ where
         self.jump_to_vector(ExceptionVector::AddressError)?;
 
         Ok(())
+    }
+
+    /// Resume execution from a `Stopped` CPU state.
+    ///
+    /// For `STOP` this advances the PC past the opcode + immediate word
+    /// (4 bytes). LPSTOP (Line F) isn't supported yet — TODO: LPSTOP
+    /// resumes by advancing the PC by 6 bytes (opcode + .W + extra),
+    /// so implement tracking of stop-type when adding LPSTOP support.
+    pub(crate) fn resume_stopped(&mut self) {
+        if self.state == M68kState::Stopped {
+            // TODO: support LPSTOP (Line F) which uses a different immediate
+            // size than regular STOP. For now assume standard STOP (.W).
+            self.registers.pc = self.registers.pc.wrapping_add(4);
+            self.state = M68kState::Running;
+        }
     }
 
     pub(crate) fn trap_instruction_vector(trap_immediate: u8) -> ExceptionVector {

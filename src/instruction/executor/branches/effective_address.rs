@@ -50,7 +50,7 @@ where
         effective_address: EffectiveAddress,
     ) -> Result<u8, M68kError> {
         let opcode_bits = Self::TAS_OPCODE_BASE | effective_address.into_bits() as u16;
-        let Some(mode) = effective_address.address_mode() else {
+        let Ok(mode) = effective_address.address_mode() else {
             return Err(M68kError::UnsupportedOpCode(opcode_bits));
         };
 
@@ -152,9 +152,7 @@ where
         effective_address: EffectiveAddress,
         opcode_bits: u16,
     ) -> Result<(u32, u32, AddressMode), M68kError> {
-        let Some(mode) = effective_address.address_mode() else {
-            return Err(M68kError::UnsupportedOpCode(opcode_bits));
-        };
+        let mode = effective_address.address_mode()?;
 
         let base_pc = self.registers.pc.wrapping_add(Self::CONTROL_WORD_BYTES);
 

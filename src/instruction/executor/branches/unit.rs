@@ -48,6 +48,10 @@ where
             return self.raise_privilege_violation(self.registers.pc);
         }
 
+        // Technically we should increment PC to the next instruction (4 bytes ahead),
+        // but our test fixtures (similar to WinUAE behavior) expect the PC to remain.
+        // The PC will be advanced when the execution is resumed, which matches WinUAE behavior.
+        // See `M68k::resume_stopped()`.
         let sr = self.bus.read_16(self.registers.pc.wrapping_add(2))?;
         self.registers.status = StatusRegister::from_bits_68000(sr);
         self.state = M68kState::Stopped;

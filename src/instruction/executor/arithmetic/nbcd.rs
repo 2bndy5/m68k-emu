@@ -73,9 +73,7 @@ where
         effective_address: EffectiveAddress,
         opcode_bits: u16,
     ) -> Result<(NbcdTarget, u32, AddressMode), M68kError> {
-        let Some(mode) = effective_address.address_mode() else {
-            return Err(M68kError::UnsupportedOpCode(opcode_bits));
-        };
+        let mode = effective_address.address_mode()?;
 
         match mode {
             AddressMode::DataRegister(reg) => Ok((NbcdTarget::DataRegister(reg as usize), 0, mode)),
@@ -122,23 +120,23 @@ fn nbcd_outcome(source: u8, extend_in: bool) -> NbcdOutcome {
     const SIGN_BIT_8: u8 = 0x80;
 
     let x = if extend_in { 1u16 } else { 0u16 };
-    let mut newv_lo = (0u16)
+    let mut new_val_lo = (0u16)
         .wrapping_sub((source & LOW_NIBBLE_MASK) as u16)
         .wrapping_sub(x);
-    let newv_hi = (0u16).wrapping_sub((source & HIGH_NIBBLE_MASK) as u16);
-    let tmp_newv = newv_hi.wrapping_add(newv_lo);
-    if newv_lo > 9 {
-        newv_lo = newv_lo.wrapping_sub(DECIMAL_ADJUST_LOW);
+    let new_val_hi = (0u16).wrapping_sub((source & HIGH_NIBBLE_MASK) as u16);
+    let tmp_new_val = new_val_hi.wrapping_add(new_val_lo);
+    if new_val_lo > 9 {
+        new_val_lo = new_val_lo.wrapping_sub(DECIMAL_ADJUST_LOW);
     }
-    let mut newv = newv_hi.wrapping_add(newv_lo);
-    let carry = (newv & DECIMAL_CARRY_MASK) > DECIMAL_CARRY_THRESHOLD;
+    let mut new_val = new_val_hi.wrapping_add(new_val_lo);
+    let carry = (new_val & DECIMAL_CARRY_MASK) > DECIMAL_CARRY_THRESHOLD;
     if carry {
-        newv = newv.wrapping_sub(DECIMAL_ADJUST_HIGH);
+        new_val = new_val.wrapping_sub(DECIMAL_ADJUST_HIGH);
     }
-    let result = (newv & 0x00FF) as u8;
+    let result = (new_val & 0x00FF) as u8;
 
     // Matches the legacy core behavior this project uses for undefined NBCD V.
-    let overflow = ((tmp_newv & (SIGN_BIT_8 as u16)) != 0) && ((result & SIGN_BIT_8) == 0);
+    let overflow = ((tmp_new_val & (SIGN_BIT_8 as u16)) != 0) && ((result & SIGN_BIT_8) == 0);
 
     NbcdOutcome {
         result,

@@ -108,9 +108,7 @@ where
         let size = Size::Word;
 
         let ea = EffectiveAddress::from_bits((bits & 0x3F) as u8);
-        let address_mode = ea
-            .address_mode()
-            .ok_or(M68kError::UnsupportedOpCode(bits))?;
+        let address_mode = ea.address_mode()?;
 
         match address_mode {
             AddressMode::Address(_)
