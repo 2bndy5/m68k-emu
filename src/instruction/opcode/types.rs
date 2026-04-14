@@ -9,6 +9,29 @@ use bitfield_struct::bitfield;
 
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
+pub struct PtestOpcode {
+    #[bits(10)]
+    _op_prefix: u16,
+    pub is_read: bool,
+    #[bits(2)]
+    _unused: u8,
+    #[bits(3)]
+    pub reg: u8,
+}
+
+#[bitfield(u8, order = Msb)]
+#[derive(PartialEq, Eq)]
+pub struct PflushOpcode {
+    #[bits(2)]
+    _unused: u8,
+    #[bits(3)]
+    pub op_mode: u16,
+    #[bits(3)]
+    pub reg: u8,
+}
+
+#[bitfield(u16, order = Msb)]
+#[derive(PartialEq, Eq)]
 pub struct MoveToFromReg {
     #[bits(10)]
     pub op_prefix: u16,

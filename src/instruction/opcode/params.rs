@@ -1,3 +1,5 @@
+use bitfield_struct::bitfield;
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum OpCodeKind {
     BitOps,
@@ -42,6 +44,24 @@ impl OpCodeKind {
     }
 }
 
+#[bitfield(u16, order = Msb)]
+#[derive(PartialEq, Eq)]
+pub struct InterpolateParam {
+    _unused_bit: bool,
+    #[bits(3)]
+    reg_index: u8,
+    signed: bool,
+    rounding_disabled: bool,
+    #[bits(2)]
+    _fixed_bits: u8,
+    #[bits(1, from = Size::about_operand, into = Size::operand_bits)]
+    size: Size,
+    #[bits(4)]
+    _unused: u8,
+    #[bits(3)]
+    data_reg: u8,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Size {
     Byte,
@@ -61,6 +81,7 @@ impl Size {
         }
     }
 
+    /// Convert from binary digit used in instruction.
     pub const fn about_operand(value: u8) -> Self {
         match value & 0b11 {
             0b01 => Self::Word,
@@ -69,6 +90,7 @@ impl Size {
         }
     }
 
+    /// Convert to binary digit used in instruction.
     pub const fn operand_bits(self) -> u8 {
         match self {
             Self::Byte => 0b00,
@@ -77,6 +99,7 @@ impl Size {
         }
     }
 
+    /// Convert from binary digit used in instruction.
     pub const fn about_operation(value: u8) -> Self {
         match value & 0b11 {
             0b11 => Self::Word,
@@ -85,6 +108,7 @@ impl Size {
         }
     }
 
+    /// Convert to binary digit used in instruction.
     pub const fn operation_bits(self) -> u8 {
         match self {
             Self::Byte => 0b00,

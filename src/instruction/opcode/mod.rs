@@ -99,4 +99,19 @@ pub enum OpCode {
     LsReg(ShiftRotateRegOpcode),
     RoxReg(ShiftRotateRegOpcode),
     RoReg(ShiftRotateRegOpcode),
+    Bgnd,
+    Psave(EffectiveAddress),
+    Prestore(EffectiveAddress),
+    /// Not for the MC68851.
+    ///
+    /// For the MC68851, the various PFLUSH instructions are represented as
+    /// [`Self::NeedsLineFParams`]
+    Pflush(PflushOpcode),
+    /// For MC68040, MC68LC040, and MC68EC040
+    ///
+    /// NOT for MC68851 or MC68030 as they take an extra parameter word.
+    /// For those models, the instruction is represented as
+    /// [`Self::NeedsLineFParams`].
+    Ptest(PtestOpcode),
+    NeedsLineFParams(u16),
 }

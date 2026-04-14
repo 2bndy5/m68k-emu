@@ -5,6 +5,7 @@ use crate::{
 
 mod arithmetic;
 mod branches;
+mod line_f;
 mod move_ops;
 
 impl<B, D> M68k<B, D>
@@ -103,6 +104,12 @@ where
             OpCode::LsReg(opcode) => self.execute_ls_reg(opcode),
             OpCode::RoxReg(opcode) => self.execute_rox_reg(opcode),
             OpCode::RoReg(opcode) => self.execute_ro_reg(opcode),
+            OpCode::Bgnd => self.execute_bgnd(),
+            OpCode::Psave(opcode) => self.execute_psave(opcode),
+            OpCode::Prestore(opcode) => self.execute_prestore(opcode),
+            OpCode::Pflush(opcode) => self.execute_pflush(opcode),
+            OpCode::Ptest(opcode) => self.execute_ptest(opcode),
+            OpCode::NeedsLineFParams(opcode) => self.execute_line_f(opcode),
         }
     }
 

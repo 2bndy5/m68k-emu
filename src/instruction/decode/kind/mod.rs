@@ -6,6 +6,7 @@ pub mod bit_ops;
 pub mod branch;
 pub mod cmp_eor;
 pub mod div_or;
+pub mod line_f;
 pub mod misc;
 pub mod move_;
 pub mod move_q;

@@ -25,7 +25,7 @@ pub fn decode_instruction(instruction: u16) -> Option<OpCode> {
         MulAnd => mul_and::decode(instruction),
         Add => add::decode(instruction),
         Shift => shift::decode(instruction),
-        Cpu32CoProcIo => None,
+        Cpu32CoProcIo => line_f::decode(instruction),
     }
 }
 
