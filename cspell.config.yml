@@ -8,7 +8,6 @@ words:
   - Autovector
   - Bchg
   - Bclr
-  - bgnd
   - bitfield
   - Bset
   - Btst
@@ -19,7 +18,6 @@ words:
   - Divu
   - Eori
   - FTRA
-  - LPSTOP
   - movem
   - Moveq
   - Muls
@@ -31,10 +29,10 @@ words:
   - PFLUSH
   - postincrement
   - predecrement
-  - PSAVE
   - Ptest
   - Sbcd
   - Suba
   - Subi
   - Subx
+  - thumbv
   - Trapv

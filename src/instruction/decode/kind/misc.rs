@@ -154,7 +154,7 @@ mod tests {
 
         assert_eq!(opcode.direction(), MoveDirection::MemoryToRegister);
         assert_eq!(opcode.size(), Size::Long);
-        assert_eq!(opcode.ea().address_mode(), Ok(AddressMode::Address(0)));
+        assert_eq!(opcode.ea().address_mode(), Some(AddressMode::Address(0)));
     }
 
     #[test]
@@ -168,6 +168,6 @@ mod tests {
 
         assert_eq!(opcode.direction(), MoveDirection::RegisterToMemory);
         assert_eq!(opcode.size(), Size::Long);
-        assert_eq!(opcode.ea().address_mode(), Ok(AddressMode::Address(0)));
+        assert_eq!(opcode.ea().address_mode(), Some(AddressMode::Address(0)));
     }
 }

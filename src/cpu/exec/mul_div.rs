@@ -4,7 +4,7 @@
 
 use crate::{
     ControlCodeRegister, M68kDebugger,
-    cpu::{Exec, M68k, M68kBus, exception::vector},
+    cpu::{ExceptionVector, Exec, M68k, M68kBus},
     instruction::{DivMulEaOpcode, LeaChkOpcode, Size},
 };
 
@@ -95,7 +95,11 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     fn divide_by_zero(&mut self) -> Exec<()> {
         // The manual leaves N, Z and V undefined, and clears C.
         self.set_ccr(self.registers.status.ccr().with_carry(false));
-        self.enter_exception(vector::DIVIDE_BY_ZERO, 8, self.following_address())
+        self.enter_exception(
+            ExceptionVector::IntegerDivideByZero as u8,
+            8,
+            self.following_address(),
+        )
     }
 
     pub(super) fn chk(&mut self, opcode: LeaChkOpcode) -> Exec<()> {
@@ -111,9 +115,9 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
         // The chip first compares with the bound, then with zero.
         let (_, overflow) = value.overflowing_sub(bound);
         if value > bound || overflow {
-            self.enter_exception(vector::CHK, 8, self.following_address())
+            self.enter_exception(ExceptionVector::Chk as u8, 8, self.following_address())
         } else if value < 0 {
-            self.enter_exception(vector::CHK, 10, self.following_address())
+            self.enter_exception(ExceptionVector::Chk as u8, 10, self.following_address())
         } else {
             self.idle(6);
             self.prefetch()

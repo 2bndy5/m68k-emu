@@ -14,9 +14,34 @@ There have been other m68k emulators written in rust, but only few of them went 
 This project aims to satisfy the following goals:
 
 - `no_std` compliant. Designed with embedded Rust in mind.
-- Ability save/load a snapshot of the m68k registers
-- Customizable storage using a `M68kBus` trait.
-- Verified with a (mostly) known-good [single-step test suite](tests/single-step-assets) (generated from MAME implementation). Also uses WinUAE and Musashi as [sources of truth](/truths) beyond the official manuals.
+- Ability to save/load a snapshot of the complete CPU state (`CpuState`).
+- Customizable storage, devices, wait states and interrupts using the `M68kBus` trait.
+- Verified with a known-good [single-step test suite](tests/single-step-assets) (generated from MAME implementation). Also uses WinUAE and Musashi as [sources of truth](/truths) beyond the official manuals.
 - Optional debugger feature (via `M68kDebugger` trait) to perform special/extra handling at start/end of each instruction's execution.
 
 This project was designed to be used as a driver library. It is not designed to be a standalone executable binary.
+
+## Status
+
+Only the 68000 is supported (also the 68HC000 and 68SEC000). Other members of the family are planned.
+
+All 317,500 single-step cases pass. Each one compares the registers, the memory, the prefetch queue, the number of clocks, and every bus access in order with its address, data and function code.
+
+The suite runs one instruction at a time and has no interrupts, traces, bus errors or resets. For those, the hand-written tests follow the manual and WinUAE.
+
+### Usage
+
+Implement `M68kBus` for your machine. The CPU reports every access with the clock at which it starts, so the machine can first run its other devices up to that clock, and then answer with wait states. See the crate documentation (`cargo doc --open`) for a complete example.
+
+```rust
+let mut cpu = M68k::new(machine);
+cpu.run_until(deadline); // in CPU clocks
+```
+
+Whatever the emulated program does wrong becomes an exception of the emulated CPU, or halts it. It never becomes a Rust error or panic.
+
+### Known limits
+
+- The emulation cannot pause in the middle of an instruction. A device that takes the bus delays the CPU through wait states.
+- Interrupts are sampled between instructions. The real chip samples them at a point near the end of an instruction.
+- The number of clocks of a bus error comes from WinUAE, because the manual and the test suite do not settle it.

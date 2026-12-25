@@ -1,7 +1,6 @@
 use bitfield_struct::bitfield;
 
-use crate::M68kError;
-
+/// The six bits that select an addressing mode.
 #[bitfield(u8, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct EffectiveAddress {
@@ -14,38 +13,52 @@ pub struct EffectiveAddress {
 }
 
 impl EffectiveAddress {
-    pub fn address_mode(&self) -> Result<AddressMode, M68kError> {
+    /// The addressing mode, or [`None`] if these bits do not stand for one.
+    pub fn address_mode(&self) -> Option<AddressMode> {
         match (self.mode(), self.reg()) {
-            (0b000, reg) => Ok(AddressMode::DataRegister(reg)),
-            (0b001, reg) => Ok(AddressMode::AddressRegister(reg)),
-            (0b010, reg) => Ok(AddressMode::Address(reg)),
-            (0b011, reg) => Ok(AddressMode::AddressWithPostIncrement(reg)),
-            (0b100, reg) => Ok(AddressMode::AddressWithPreDecrement(reg)),
-            (0b101, reg) => Ok(AddressMode::AddressWithDisplacement(reg)),
-            (0b110, reg) => Ok(AddressMode::AddressWithIndex(reg)),
-            (0b111, 0b000) => Ok(AddressMode::AbsoluteShort),
-            (0b111, 0b001) => Ok(AddressMode::AbsoluteLong),
-            (0b111, 0b010) => Ok(AddressMode::PCWithDisplacement),
-            (0b111, 0b011) => Ok(AddressMode::PCWithIndex),
-            (0b111, 0b100) => Ok(AddressMode::Immediate),
-            _ => Err(M68kError::InvalidAddressMode),
+            (0b000, reg) => Some(AddressMode::DataRegister(reg)),
+            (0b001, reg) => Some(AddressMode::AddressRegister(reg)),
+            (0b010, reg) => Some(AddressMode::Address(reg)),
+            (0b011, reg) => Some(AddressMode::AddressWithPostIncrement(reg)),
+            (0b100, reg) => Some(AddressMode::AddressWithPreDecrement(reg)),
+            (0b101, reg) => Some(AddressMode::AddressWithDisplacement(reg)),
+            (0b110, reg) => Some(AddressMode::AddressWithIndex(reg)),
+            (0b111, 0b000) => Some(AddressMode::AbsoluteShort),
+            (0b111, 0b001) => Some(AddressMode::AbsoluteLong),
+            (0b111, 0b010) => Some(AddressMode::PCWithDisplacement),
+            (0b111, 0b011) => Some(AddressMode::PCWithIndex),
+            (0b111, 0b100) => Some(AddressMode::Immediate),
+            _ => None,
         }
     }
 }
 
+/// How an instruction finds an operand. The number selects a register.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AddressMode {
+    /// `Dn`.
     DataRegister(u8),
+    /// `An`.
     AddressRegister(u8),
+    /// `(An)`.
     Address(u8),
+    /// `(An)+`.
     AddressWithPostIncrement(u8),
+    /// `-(An)`.
     AddressWithPreDecrement(u8),
+    /// `(d16,An)`.
     AddressWithDisplacement(u8),
+    /// `(d8,An,Xn)`.
     AddressWithIndex(u8),
+    /// `(d16,PC)`.
     PCWithDisplacement,
+    /// `(d8,PC,Xn)`.
     PCWithIndex,
+    /// `(xxx).W`.
     AbsoluteShort,
+    /// `(xxx).L`.
     AbsoluteLong,
+    /// `#<data>`.
     Immediate,
 }
 
@@ -77,13 +90,5 @@ impl AddressMode {
             self,
             Self::PCWithDisplacement | Self::PCWithIndex | Self::Immediate
         )
-    }
-
-    pub fn extension_word_count(&self) -> u32 {
-        match self {
-            Self::AddressWithDisplacement(_) | Self::AddressWithIndex(_) | Self::AbsoluteShort => 1,
-            Self::AbsoluteLong => 2,
-            _ => 0,
-        }
     }
 }

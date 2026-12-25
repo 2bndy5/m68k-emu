@@ -3,7 +3,7 @@
 mod common;
 
 use common::{fixture::Activity, machine::*};
-use m68k_emu::cpu::{
+use m68k_emu::{
     Access, Acknowledge, BusFault, CpuState, FunctionCode, Lanes, M68k, M68kBus, Reply, RunState,
     Wait,
 };

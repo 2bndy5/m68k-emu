@@ -6,10 +6,7 @@ use common::{
     fixture::{Activity, Case, State, all_file_stems, load},
     machine::Machine,
 };
-use m68k_emu::{
-    Registers, StatusRegister,
-    cpu::{CpuState, M68k, RunState},
-};
+use m68k_emu::{CpuState, M68k, Registers, RunState, StatusRegister};
 
 /// Cases that are allowed to differ, as (case name, reason).
 const KNOWN_MISMATCHES: &[(&str, &str)] = &[];

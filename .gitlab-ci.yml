@@ -49,6 +49,17 @@ docs:
     paths:
       - target/doc/
 
+# Check that the crate builds without an operating system
+embedded:
+  needs: [cache-populate]
+  cache:
+    <<: *cache-settings
+    policy: pull
+  before_script:
+    - rustup target add thumbv6m-none-eabi
+  script:
+    - cargo build --target thumbv6m-none-eabi
+
 # Use cargo to test the project
 test:
   needs: [cache-populate]

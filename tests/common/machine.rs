@@ -3,8 +3,8 @@
 use std::collections::{HashMap, HashSet};
 
 use m68k_emu::{
-    M68kDebugger, Registers, StatusRegister,
-    cpu::{Access, Acknowledge, BusFault, CpuState, Lanes, M68k, M68kBus, Reply, RunState, Wait},
+    Access, Acknowledge, BusFault, CpuState, Lanes, M68k, M68kBus, M68kDebugger, Registers, Reply,
+    RunState, StatusRegister, Wait,
 };
 
 use super::fixture::Activity;

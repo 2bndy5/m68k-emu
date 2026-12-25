@@ -13,6 +13,7 @@ mod exec;
 mod snapshot;
 
 pub use bus::{Access, Acknowledge, BusFault, FunctionCode, Lanes, M68kBus, Reply, Wait};
+pub use exception::ExceptionVector;
 pub use snapshot::{SNAPSHOT_LENGTH, SnapshotError};
 
 /// A 68000 connected to a machine.
@@ -225,7 +226,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
         }
         if self.trace_pending {
             self.trace_pending = false;
-            return self.leave_with_exception(exception::vector::TRACE);
+            return self.leave_with_exception(ExceptionVector::Trace);
         }
         if let Some(level) = self.accept_interrupt() {
             let result = self.enter_interrupt(level);
@@ -236,15 +237,15 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
                 return self.idle(WAIT_CLOCKS);
             }
             // WinUAE documents this for a STOP that clears S.
-            return self.leave_with_exception(exception::vector::PRIVILEGE_VIOLATION);
+            return self.leave_with_exception(ExceptionVector::PrivilegeViolation);
         }
         self.run_instruction();
     }
 
     /// Enters an exception that returns to the next instruction.
-    fn leave_with_exception(&mut self, vector: u8) {
+    fn leave_with_exception(&mut self, vector: ExceptionVector) {
         let return_pc = self.next_instruction_address();
-        let result = self.enter_exception(vector, exception::LEAD_IDLE, return_pc);
+        let result = self.enter_exception(vector as u8, exception::LEAD_IDLE, return_pc);
         self.settle(result);
     }
 
@@ -265,7 +266,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
         self.trace_pending = self.registers.status.sys().trace_mode();
         self.instruction_address = self.next_fetch.wrapping_sub(4);
         let Some(opcode) = decode_instruction(self.instruction, Model::M68000) else {
-            let result = self.reject_instruction(exception::vector::ILLEGAL_INSTRUCTION);
+            let result = self.reject_instruction(ExceptionVector::IllegalInstruction);
             return self.settle(result);
         };
         self.debugger

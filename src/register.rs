@@ -1,7 +1,6 @@
 use bitfield_struct::bitfield;
 
 use crate::instruction::Size;
-use crate::state::SNAPSHOT_LENGTH;
 
 /// The registers that a program can use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -28,6 +27,7 @@ pub struct Registers {
     pub(crate) vector_base: u32,
 }
 
+/// The status register (SR).
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct StatusRegister {
@@ -41,13 +41,16 @@ pub struct StatusRegister {
 }
 
 impl StatusRegister {
+    /// The bits that a 68000 has.
     pub const MASK_68000: u16 = 0xA71F;
 
+    /// Creates a register without the bits that a 68000 does not have.
     pub fn from_bits_68000(value: u16) -> Self {
         Self::from_bits(value & Self::MASK_68000)
     }
 }
 
+/// The condition code register (CCR), the low byte of SR.
 #[bitfield(u8, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct ControlCodeRegister {
@@ -60,6 +63,7 @@ pub struct ControlCodeRegister {
     pub carry: bool,
 }
 
+/// The high byte of SR, which only supervisor mode can change.
 #[bitfield(u8, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct SystemByte {
@@ -73,24 +77,6 @@ pub struct SystemByte {
 }
 
 impl ControlCodeRegister {
-    pub(crate) const MASK: u8 = 0x1F;
-
-    pub(crate) fn from_masked_bits(value: u8) -> Self {
-        Self::from_bits(value & Self::MASK)
-    }
-
-    pub(crate) fn or_immediate(previous: Self, immediate: u8) -> Self {
-        Self::from_masked_bits(previous.into_bits() | immediate)
-    }
-
-    pub(crate) fn and_immediate(previous: Self, immediate: u8) -> Self {
-        Self::from_masked_bits(previous.into_bits() & immediate)
-    }
-
-    pub(crate) fn xor_immediate(previous: Self, immediate: u8) -> Self {
-        Self::from_masked_bits(previous.into_bits() ^ immediate)
-    }
-
     pub(crate) fn for_nbcd(previous: Self, result: u8, carry: bool, overflow: bool) -> Self {
         let mut ccr = previous
             .with_negate((result & 0x80) != 0)
@@ -131,19 +117,8 @@ impl ControlCodeRegister {
     /// This computes the N, Z, V, C, and X flags from `destination - source`
     /// for the provided operand `size`.
     pub(crate) fn for_sub(destination: u32, source: u32, result: u32, size: &Size) -> Self {
-        let mask = size.mask();
-        let sign = size.sign_bit_mask();
-        let lhs = destination & mask;
-        let rhs = source & mask;
-        let borrow = rhs > lhs;
-        let overflow = (((lhs ^ rhs) & (lhs ^ result)) & sign) != 0;
-
-        Self::new()
-            .with_negate((result & sign) != 0)
-            .with_zero((result & mask) == 0)
-            .with_overflow(overflow)
-            .with_carry(borrow)
-            .with_extend(borrow)
+        let ccr = Self::for_compare(Self::new(), destination, source, result, size);
+        ccr.with_extend(ccr.carry())
     }
 
     /// Builds condition-code flags for logical-style operations.
@@ -182,102 +157,10 @@ impl ControlCodeRegister {
             .with_overflow(overflow)
             .with_carry(borrow)
     }
-
-    /// Builds arithmetic flags for either addition or subtraction.
-    ///
-    /// When `is_sub` is `false`, this uses [`Self::for_add`].
-    /// When `is_sub` is `true`, this uses [`Self::for_sub`].
-    pub(crate) fn for_add_sub(
-        is_sub: bool,
-        destination: u32,
-        source: u32,
-        result: u32,
-        size: &Size,
-    ) -> Self {
-        if is_sub {
-            Self::for_sub(destination, source, result, size)
-        } else {
-            Self::for_add(destination, source, result, size)
-        }
-    }
 }
 
 impl Registers {
-    pub fn save(&self) -> [u8; SNAPSHOT_LENGTH] {
-        let mut data = [0u8; SNAPSHOT_LENGTH];
-        let mut index = 0;
-        let mut slice_end = 4;
-        // Save data registers D0-D7
-        for reg in &self.data {
-            data[index..slice_end].copy_from_slice(&reg.to_be_bytes());
-            index = slice_end;
-            slice_end += 4;
-        }
-        // Save address registers A0-A6
-        for reg in &self.addr {
-            data[index..slice_end].copy_from_slice(&reg.to_be_bytes());
-            index = slice_end;
-            slice_end += 4;
-        }
-        // Save USP, SSP, PC, and Vector Base Register
-        for reg in &[self.usp, self.ssp, self.pc, self.vector_base] {
-            data[index..slice_end].copy_from_slice(&reg.to_be_bytes());
-            index = slice_end;
-            slice_end += 4;
-        }
-        // Save Status Register
-        let status_bytes = self.status.into_bits().to_be_bytes();
-        slice_end = index + status_bytes.len();
-        data[index..slice_end].copy_from_slice(&status_bytes);
-        data
-    }
-
-    pub fn load(&mut self, snapshot: [u8; SNAPSHOT_LENGTH]) {
-        let mut index = 0;
-        let mut slice_end = 4;
-        // Load data registers D0-D7
-        for reg in &mut self.data {
-            *reg = u32::from_be_bytes([
-                snapshot[index],
-                snapshot[index + 1],
-                snapshot[index + 2],
-                snapshot[index + 3],
-            ]);
-            index = slice_end;
-            slice_end += 4;
-        }
-        // Load address registers A0-A6
-        for reg in &mut self.addr {
-            *reg = u32::from_be_bytes([
-                snapshot[index],
-                snapshot[index + 1],
-                snapshot[index + 2],
-                snapshot[index + 3],
-            ]);
-            index = slice_end;
-            slice_end += 4;
-        }
-        // Load USP, SSP, PC, and Vector Base Register
-        for reg in [
-            &mut self.usp,
-            &mut self.ssp,
-            &mut self.pc,
-            &mut self.vector_base,
-        ] {
-            *reg = u32::from_be_bytes([
-                snapshot[index],
-                snapshot[index + 1],
-                snapshot[index + 2],
-                snapshot[index + 3],
-            ]);
-            index = slice_end;
-            slice_end += 4;
-        }
-        // Load Status Register
-        self.status =
-            StatusRegister::from_bits(u16::from_be_bytes([snapshot[index], snapshot[index + 1]]));
-    }
-
+    /// Creates registers with the given values. The vector base register is 0.
     pub fn new(
         data: [u32; 8],
         addr: [u32; 7],

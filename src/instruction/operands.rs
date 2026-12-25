@@ -113,8 +113,11 @@ impl ScaleFactor {
 /// The size of an optional outer displacement in a full extension word.
 #[derive(Debug, PartialEq, Eq)]
 pub enum OuterDisplacementSize {
+    /// There is none.
     Null,
+    /// A word.
     Word,
+    /// A long.
     Long,
 }
 

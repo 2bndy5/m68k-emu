@@ -1,26 +1,44 @@
 use bitfield_struct::bitfield;
 
+/// The instruction group, from the highest 4 bits of the first word.
 #[derive(Debug, PartialEq, Eq)]
 pub enum OpCodeKind {
+    /// Bit manipulation, `MOVEP` and immediate operations.
     BitOps,
+    /// `MOVE.B`.
     MoveByte,
+    /// `MOVE.L` and `MOVEA.L`.
     MoveLong,
+    /// `MOVE.W` and `MOVEA.W`.
     MoveWord,
+    /// Miscellaneous.
     Misc,
+    /// `ADDQ`, `SUBQ`, `Scc` and `DBcc`.
     AddSubQ,
+    /// `Bcc`, `BRA` and `BSR`.
     Branch,
+    /// `MOVEQ`.
     MoveQ,
+    /// `OR`, `DIVU`, `DIVS` and `SBCD`.
     DivOr,
+    /// `SUB`, `SUBA` and `SUBX`.
     Sub,
+    /// Line A, which is unassigned.
     ALine,
+    /// `CMP`, `CMPA`, `CMPM` and `EOR`.
     CmpEor,
+    /// `AND`, `MULU`, `MULS`, `ABCD` and `EXG`.
     MulAnd,
+    /// `ADD`, `ADDA` and `ADDX`.
     Add,
+    /// Shifts and rotates.
     Shift,
+    /// Line F, for coprocessors.
     FLine,
 }
 
 impl OpCodeKind {
+    /// Converts from the 4 bits in an instruction.
     pub fn from_u8(value: u8) -> Option<Self> {
         match value {
             0x0 => Some(Self::BitOps),
@@ -62,18 +80,24 @@ pub struct InterpolateParam {
     data_reg: u8,
 }
 
+/// The size of an operand.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Size {
+    /// 8 bits.
     Byte,
+    /// 16 bits.
     Word,
+    /// 32 bits.
     Long,
 }
 
 impl Size {
+    /// Converts from the bit in an instruction.
     pub const fn from_flag(value: u8) -> Self {
         if value == 1 { Self::Long } else { Self::Word }
     }
 
+    /// Converts to the bit in an instruction.
     pub const fn as_flag(self) -> u8 {
         match self {
             Self::Long => 1,
@@ -117,6 +141,7 @@ impl Size {
         }
     }
 
+    /// The number of bytes.
     pub fn as_bytes(&self) -> u32 {
         match self {
             Size::Byte => 1,
@@ -125,6 +150,7 @@ impl Size {
         }
     }
 
+    /// A mask of all bits of this size.
     pub fn mask(&self) -> u32 {
         match self {
             Size::Byte => 0xFF,
@@ -133,6 +159,7 @@ impl Size {
         }
     }
 
+    /// A mask of the highest bit of this size.
     pub fn sign_bit_mask(&self) -> u32 {
         match self {
             Size::Byte => 0x80,
@@ -141,14 +168,7 @@ impl Size {
         }
     }
 
-    /// Number of extension words used by an immediate operand for this size.
-    pub fn immediate_extension_words(&self) -> u32 {
-        match self {
-            Size::Long => 2,
-            Size::Byte | Size::Word => 1,
-        }
-    }
-
+    /// Clears the bits of `value` outside this size.
     pub fn mask_value(&self, value: u32) -> u32 {
         value & self.mask()
     }
@@ -173,17 +193,22 @@ impl Size {
     }
 }
 
+/// The direction of a shift or rotate.
 #[derive(Debug, PartialEq, Eq)]
 pub enum RotateDirection {
+    /// Towards the highest bit.
     Left,
+    /// Towards the lowest bit.
     Right,
 }
 
 impl RotateDirection {
+    /// Converts from the bit in an instruction.
     pub const fn from_flag(value: u8) -> Self {
         if value == 1 { Self::Left } else { Self::Right }
     }
 
+    /// Converts to the bit in an instruction.
     pub const fn as_flag(self) -> u8 {
         match self {
             Self::Left => 1,
@@ -192,13 +217,17 @@ impl RotateDirection {
     }
 }
 
+/// Where a shift or rotate takes its count from.
 #[derive(Debug, PartialEq, Eq)]
 pub enum RotateMode {
+    /// From a data register.
     Register,
+    /// From the instruction.
     Immediate,
 }
 
 impl RotateMode {
+    /// Converts from the bit in an instruction.
     pub const fn from_flag(value: u8) -> Self {
         if value == 1 {
             Self::Register
@@ -207,6 +236,7 @@ impl RotateMode {
         }
     }
 
+    /// Converts to the bit in an instruction.
     pub const fn as_flag(self) -> u8 {
         match self {
             Self::Register => 1,
@@ -215,13 +245,17 @@ impl RotateMode {
     }
 }
 
+/// The direction of a move between a register and memory.
 #[derive(Debug, PartialEq, Eq)]
 pub enum MoveDirection {
+    /// From a register to memory.
     RegisterToMemory,
+    /// From memory to a register.
     MemoryToRegister,
 }
 
 impl MoveDirection {
+    /// Converts from the bit in an instruction.
     pub const fn from_flag(value: u8) -> Self {
         if value == 1 {
             Self::MemoryToRegister
@@ -230,6 +264,7 @@ impl MoveDirection {
         }
     }
 
+    /// Converts to the bit in an instruction.
     pub const fn as_flag(self) -> u8 {
         match self {
             Self::MemoryToRegister => 1,
@@ -237,6 +272,7 @@ impl MoveDirection {
         }
     }
 
+    /// Converts from the bit in an instruction that has the opposite meaning.
     pub const fn from_flag_inverted(value: u8) -> Self {
         if value == 1 {
             Self::RegisterToMemory
@@ -245,6 +281,7 @@ impl MoveDirection {
         }
     }
 
+    /// Converts to the bit in an instruction that has the opposite meaning.
     pub const fn as_flag_inverted(self) -> u8 {
         match self {
             Self::MemoryToRegister => 0,
@@ -253,13 +290,17 @@ impl MoveDirection {
     }
 }
 
+/// Which operand receives the result.
 #[derive(Debug, PartialEq, Eq)]
 pub enum OperationOrder {
+    /// The operand at the effective address.
     DnToEa,
+    /// The data register.
     EaToDn,
 }
 
 impl OperationOrder {
+    /// Converts from the bit in an instruction.
     pub const fn from_flag(value: u8) -> Self {
         if value == 1 {
             Self::DnToEa
@@ -268,6 +309,7 @@ impl OperationOrder {
         }
     }
 
+    /// Converts to the bit in an instruction.
     pub const fn as_flag(self) -> u8 {
         match self {
             Self::EaToDn => 0,
@@ -276,27 +318,45 @@ impl OperationOrder {
     }
 }
 
+/// A condition of `Bcc`, `DBcc` and `Scc`.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Condition {
+    /// `T`: always.
     True,
+    /// `F`: never.
     False,
+    /// `HI`: higher, unsigned.
     Higher,
+    /// `LS`: lower or the same, unsigned.
     LowerOrSame,
+    /// `CC`: C is clear.
     CarryClear,
+    /// `CS`: C is set.
     CarrySet,
+    /// `NE`: not equal.
     NotEqual,
+    /// `EQ`: equal.
     Equal,
+    /// `VC`: V is clear.
     OverflowClear,
+    /// `VS`: V is set.
     OverflowSet,
+    /// `PL`: N is clear.
     Plus,
+    /// `MI`: N is set.
     Minus,
+    /// `GE`: greater or equal, signed.
     GreaterOrEqual,
+    /// `LT`: less, signed.
     LessThan,
+    /// `GT`: greater, signed.
     GreaterThan,
+    /// `LE`: less or equal, signed.
     LesserOrEqual,
 }
 
 impl Condition {
+    /// Converts from the 4 bits in an instruction.
     pub const fn from_u8(value: u8) -> Self {
         match value {
             0b0001 => Self::False,
@@ -318,6 +378,7 @@ impl Condition {
         }
     }
 
+    /// Converts to the 4 bits in an instruction.
     pub const fn as_u8(self) -> u8 {
         match self {
             Self::True => 0b0000,
@@ -340,13 +401,17 @@ impl Condition {
     }
 }
 
+/// The operands of `ADDX`, `SUBX`, `ABCD` and `SBCD`, or the kind of an index register.
 #[derive(Debug, PartialEq, Eq)]
 pub enum ArithmeticExtendMode {
+    /// Data registers.
     DataRegister,
+    /// Memory, through predecremented address registers.
     PreDecrementAddressRegister,
 }
 
 impl ArithmeticExtendMode {
+    /// Converts from the bit in an instruction.
     pub const fn from_flag(value: u8) -> Self {
         if value == 1 {
             Self::PreDecrementAddressRegister
@@ -355,6 +420,7 @@ impl ArithmeticExtendMode {
         }
     }
 
+    /// Converts to the bit in an instruction.
     pub const fn as_flag(self) -> u8 {
         match self {
             Self::DataRegister => 0,

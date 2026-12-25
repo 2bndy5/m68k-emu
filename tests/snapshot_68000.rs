@@ -4,8 +4,8 @@ mod common;
 
 use common::machine::*;
 use m68k_emu::{
-    M68kDebugger, Registers, StatusRegister,
-    cpu::{CpuState, M68k, RunState, SNAPSHOT_LENGTH, SnapshotError},
+    CpuState, M68k, M68kDebugger, Registers, RunState, SNAPSHOT_LENGTH, SnapshotError,
+    StatusRegister,
 };
 
 const NOP: u16 = 0x4E71;

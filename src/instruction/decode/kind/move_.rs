@@ -7,8 +7,7 @@ pub fn decode(instruction: u16) -> Option<OpCode> {
     let destination = EffectiveAddress::new()
         .with_mode(opcode.dst_mode())
         .with_reg(opcode.dst_reg())
-        .address_mode()
-        .ok()?;
+        .address_mode()?;
     let is_byte = opcode.size() == Size::Byte;
     if is_byte && !source.is_data() {
         return None;

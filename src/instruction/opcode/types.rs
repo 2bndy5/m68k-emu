@@ -7,6 +7,7 @@ use crate::instruction::{
 };
 use bitfield_struct::bitfield;
 
+/// The second word of `PTEST`.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct PtestOpcode {
@@ -19,6 +20,7 @@ pub struct PtestOpcode {
     pub reg: u8,
 }
 
+/// The second word of `PFLUSH`.
 #[bitfield(u8, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct PflushOpcode {
@@ -30,6 +32,7 @@ pub struct PflushOpcode {
     pub reg: u8,
 }
 
+/// `MOVE` between an operand and SR or CCR.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct MoveToFromReg {
@@ -39,6 +42,7 @@ pub struct MoveToFromReg {
     pub ea: EffectiveAddress,
 }
 
+/// The low byte of an instruction with immediate data.
 #[bitfield(u8, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct ImmediateEaOpcode {
@@ -48,6 +52,7 @@ pub struct ImmediateEaOpcode {
     pub ea: EffectiveAddress,
 }
 
+/// A bit instruction that takes the bit number from a register.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct DynamicBitEaOpcode {
@@ -62,6 +67,7 @@ pub struct DynamicBitEaOpcode {
     pub ea: EffectiveAddress,
 }
 
+/// The low byte of a bit instruction with a constant bit number.
 #[bitfield(u8, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct StaticBitEaOpcode {
@@ -71,6 +77,7 @@ pub struct StaticBitEaOpcode {
     pub ea: EffectiveAddress,
 }
 
+/// `MOVE`.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct MoveOpcode {
@@ -86,6 +93,7 @@ pub struct MoveOpcode {
     pub ea: EffectiveAddress,
 }
 
+/// `MOVEA`.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct MoveAOpcode {
@@ -101,6 +109,7 @@ pub struct MoveAOpcode {
     pub ea: EffectiveAddress,
 }
 
+/// `MOVEP`.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct MovePOpcode {
@@ -124,6 +133,7 @@ pub struct MovePOpcode {
     pub addr_reg: u8,
 }
 
+/// `MOVEM`.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct MoveMOpcode {
@@ -139,6 +149,7 @@ pub struct MoveMOpcode {
     pub ea: EffectiveAddress,
 }
 
+/// The low byte of `MOVE USP`.
 #[bitfield(u8, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct MoveUspOpcode {
@@ -150,6 +161,7 @@ pub struct MoveUspOpcode {
     pub reg: u8,
 }
 
+/// The low byte of `LINK`, `UNLK` and `SWAP`.
 #[bitfield(u8, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct AddressOpCode {
@@ -159,6 +171,7 @@ pub struct AddressOpCode {
     pub reg: u8,
 }
 
+/// `MOVE SR,<ea>`.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct MoveSrEaOpcode {
@@ -168,6 +181,7 @@ pub struct MoveSrEaOpcode {
     pub ea: EffectiveAddress,
 }
 
+/// `MOVE <ea>,SR`.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct MoveEaSrOpcode {
@@ -177,6 +191,7 @@ pub struct MoveEaSrOpcode {
     pub ea: EffectiveAddress,
 }
 
+/// The low byte of an instruction with one operand and a size.
 #[bitfield(u8, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct SingleEaSizeOpcode {
@@ -186,6 +201,7 @@ pub struct SingleEaSizeOpcode {
     pub ea: EffectiveAddress,
 }
 
+/// The low byte of `EXT`.
 #[bitfield(u8, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct ExtOpcode {
@@ -198,6 +214,7 @@ pub struct ExtOpcode {
     pub reg: u8,
 }
 
+/// The low byte of `TRAP`.
 #[bitfield(u8, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct TrapOpcode {
@@ -207,6 +224,7 @@ pub struct TrapOpcode {
     pub vector: u8,
 }
 
+/// `MOVEQ`.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct MoveQOpcode {
@@ -218,6 +236,7 @@ pub struct MoveQOpcode {
     pub data: u8,
 }
 
+/// `LEA` and `CHK`.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct LeaChkOpcode {
@@ -232,6 +251,7 @@ pub struct LeaChkOpcode {
     pub ea: EffectiveAddress,
 }
 
+/// `ADDQ` and `SUBQ`.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct AddSubQuickOpcode {
@@ -247,6 +267,7 @@ pub struct AddSubQuickOpcode {
     pub ea: EffectiveAddress,
 }
 
+/// `Scc` and `DBcc`.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct SccDbccOpcode {
@@ -260,6 +281,7 @@ pub struct SccDbccOpcode {
     pub ea: EffectiveAddress,
 }
 
+/// `BRA`, `BSR` and `Bcc`.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct BranchOpcode {
@@ -271,6 +293,7 @@ pub struct BranchOpcode {
     pub displacement: u8,
 }
 
+/// `MOVEQ`, with all bits as fields.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct MoveqOpcode {
@@ -284,6 +307,7 @@ pub struct MoveqOpcode {
     pub immediate: u8,
 }
 
+/// `DIVU`, `DIVS`, `MULU` and `MULS`.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct DivMulEaOpcode {
@@ -297,6 +321,7 @@ pub struct DivMulEaOpcode {
     pub ea: EffectiveAddress,
 }
 
+/// Arithmetic and logic between an operand and a data register.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct AddSubAndOrEorCmpOpcode {
@@ -312,6 +337,7 @@ pub struct AddSubAndOrEorCmpOpcode {
     pub ea: EffectiveAddress,
 }
 
+/// `CMPM`.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct CmpMOpCode {
@@ -326,6 +352,7 @@ pub struct CmpMOpCode {
     pub ea: EffectiveAddress,
 }
 
+/// `ADDA`, `SUBA` and `CMPA`.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct AddaSubaCmpaOpcode {
@@ -342,6 +369,7 @@ pub struct AddaSubaCmpaOpcode {
     pub ea: EffectiveAddress,
 }
 
+/// `ADDX` and `SUBX`.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct AddxSubxOpcode {
@@ -360,6 +388,7 @@ pub struct AddxSubxOpcode {
     pub src_reg: u8,
 }
 
+/// `ABCD` and `SBCD`.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct AbcdSbcdOpcode {
@@ -375,6 +404,7 @@ pub struct AbcdSbcdOpcode {
     pub src_reg: u8,
 }
 
+/// `EXG`.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct ExgOpcode {
@@ -392,6 +422,7 @@ pub struct ExgOpcode {
     pub reg_y: u8,
 }
 
+/// A shift or rotate of a data register.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct ShiftRotateRegOpcode {
@@ -411,6 +442,7 @@ pub struct ShiftRotateRegOpcode {
     pub reg: u8,
 }
 
+/// A shift or rotate of a word in memory by one bit.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct ShiftRotateMemOpcode {

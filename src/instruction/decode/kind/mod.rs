@@ -25,9 +25,7 @@ where
 
 /// The addressing mode in the low 6 bits, or [`None`] if there is no such mode.
 fn address_mode(instruction: u16) -> Option<AddressMode> {
-    EffectiveAddress::from_bits(instruction as u8)
-        .address_mode()
-        .ok()
+    EffectiveAddress::from_bits(instruction as u8).address_mode()
 }
 
 /// The size field in bits 6-7, where `0b11` is not a size.

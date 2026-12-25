@@ -4,10 +4,9 @@ use super::transfer::sign_extend;
 use crate::{
     M68kDebugger, StatusRegister,
     cpu::{
-        Exec, Fault, M68k, M68kBus,
+        ExceptionVector, Exec, Fault, M68k, M68kBus,
         access::{LongOrder, Space},
         address::{has_extension, mode_of},
-        exception::vector,
     },
     instruction::{AddressMode, BranchOpcode, EffectiveAddress, SccDbccOpcode, Size},
 };
@@ -151,6 +150,6 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
         // The chip is already in supervisor mode when it fetches this.
         let status = self.enter_supervisor_mode();
         self.prefetch()?;
-        self.stack_exception(vector::TRAPV, status, next_instruction)
+        self.stack_exception(ExceptionVector::Trapv as u8, status, next_instruction)
     }
 }
