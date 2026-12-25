@@ -17,6 +17,9 @@ pub use state::{M68kSnapshot, M68kState};
 mod register;
 pub use register::{ControlCodeRegister, Registers, StatusRegister, SystemByte};
 
+mod model;
+pub use model::Model;
+
 mod error;
 pub use error::{M68kBusError, M68kError};
 
@@ -85,8 +88,8 @@ where
                 let opcode = self.bus.read_16(address)?;
 
                 // Decode the opcode into an instruction
-                let instruction =
-                    decode_instruction(opcode).ok_or(M68kError::UnsupportedOpCode(opcode))?;
+                let instruction = decode_instruction(opcode, Model::M68000)
+                    .ok_or(M68kError::UnsupportedOpCode(opcode))?;
                 self.debugger
                     .on_execute_start(&instruction, &self.registers);
 

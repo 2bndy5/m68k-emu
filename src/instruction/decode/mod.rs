@@ -2,13 +2,18 @@ use super::{
     OpCode,
     OpCodeKind::{self, *},
 };
+use crate::Model;
+
 mod kind;
 use kind::*;
 
-/// Decode a 16 bit (big-endian) instruction into an [`OpCode`].
+/// Decodes the first word of an instruction for the given chip.
 ///
-/// Returns [`None`] if the instruction is invalid or not supported by this emulator.
-pub fn decode_instruction(instruction: u16) -> Option<OpCode> {
+/// Returns [`None`] if the chip has no such instruction. The chip then raises
+/// an illegal instruction exception.
+pub fn decode_instruction(instruction: u16, model: Model) -> Option<OpCode> {
+    // The 68000 is the only chip so far. Later ones add opcodes per model.
+    let Model::M68000 = model;
     let op_code_kind = OpCodeKind::from_u8((instruction >> 12) as u8)?;
 
     match op_code_kind {
@@ -25,24 +30,6 @@ pub fn decode_instruction(instruction: u16) -> Option<OpCode> {
         MulAnd => mul_and::decode(instruction),
         Add => add::decode(instruction),
         Shift => shift::decode(instruction),
-        Cpu32CoProcIo => line_f::decode(instruction),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    #![allow(clippy::unwrap_used)]
-
-    use super::*;
-    extern crate std;
-    use std::println;
-
-    #[test]
-    fn test_decode() {
-        let instruction = 0x46FC; // Example instruction
-        let decoded = decode_instruction(instruction);
-        assert!(decoded.is_some());
-        // Further assertions can be made based on the expected decoded instruction
-        println!("Decoded instruction: {:?}", decoded.unwrap());
+        FLine => Some(OpCode::LineF),
     }
 }

@@ -17,7 +17,7 @@ pub enum OpCodeKind {
     MulAnd,
     Add,
     Shift,
-    Cpu32CoProcIo,
+    FLine,
 }
 
 impl OpCodeKind {
@@ -38,7 +38,7 @@ impl OpCodeKind {
             0xC => Some(Self::MulAnd),
             0xD => Some(Self::Add),
             0xE => Some(Self::Shift),
-            0xF => Some(Self::Cpu32CoProcIo),
+            0xF => Some(Self::FLine),
             _ => None,
         }
     }

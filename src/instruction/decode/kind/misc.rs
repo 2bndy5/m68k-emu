@@ -1,7 +1,7 @@
-use super::is_magic_mask;
+use super::{address_mode, is_data_alterable, is_magic_mask, size_bits};
 use crate::instruction::{
-    AddressOpCode, EffectiveAddress, ExtOpcode, LeaChkOpcode, MoveMOpcode, MoveToFromReg,
-    MoveUspOpcode, OpCode, SingleEaSizeOpcode, constants::*,
+    AddressMode, AddressOpCode, EffectiveAddress, ExtOpcode, LeaChkOpcode, MoveDirection,
+    MoveMOpcode, MoveToFromReg, MoveUspOpcode, OpCode, SingleEaSizeOpcode, constants::*,
 };
 
 const TRAP_MAGIC: u16 = 0b0100_1110_0100_0000;
@@ -16,11 +16,11 @@ const SWAP_MAGIC: u16 = 0b0100_1000_0100_0000;
 const EXT_MASK: u16 = 0b1111_1111_1011_1000;
 const EXT_MAGIC: u16 = 0b0100_1000_1000_0000;
 
-const JSR_JMP_MASK: u16 = 0b1111_1111_1100_0000;
+/// Covers opcodes whose only field is an effective address.
+const ADDRESS_ONLY_MASK: u16 = 0b1111_1111_1100_0000;
 const JSR_MAGIC: u16 = 0b0100_1110_1000_0000;
 const JMP_MAGIC: u16 = 0b0100_1110_1100_0000;
 
-const MOVE_X_MASK: u16 = 0b1111_1111_1100_0000;
 const MOVE_FROM_SR_MAGIC: u16 = 0b0100_0000_1100_0000;
 const MOVE_TO_CCR_MAGIC: u16 = 0b0100_0100_1100_0000;
 const MOVE_TO_SR_MAGIC: u16 = 0b0100_0110_1100_0000;
@@ -28,10 +28,13 @@ const TAS_MAGIC: u16 = 0b0100_1010_1100_0000;
 const NBCD_MAGIC: u16 = 0b0100_1000_0000_0000;
 const PEA_MAGIC: u16 = 0b0100_1000_0100_0000;
 
+const LEA_CHK_MASK: u16 = 0b1111_0001_1100_0000;
+const LEA_MAGIC: u16 = 0b0100_0001_1100_0000;
+const CHK_MAGIC: u16 = 0b0100_0001_1000_0000;
+
 const MOVE_M_MASK: u16 = 0b1111_1011_1000_0000;
 const MOVE_M_MAGIC: u16 = 0b0100_1000_1000_0000;
 
-const UNARY_MASK: u8 = 0xFF;
 const NEGX_MAGIC: u8 = 0b0100_0000;
 const CLR_MAGIC: u8 = 0b0100_0010;
 const NEG_MAGIC: u8 = 0b0100_0100;
@@ -64,71 +67,73 @@ pub fn decode(instruction: u16) -> Option<OpCode> {
         _ if is_magic_mask(instruction, MOVE_USP_MAGIC, MOVE_TRAP_MASK) => {
             Some(OpCode::MoveUsp(MoveUspOpcode::from_bits(instruction as u8)))
         }
-        _ if is_magic_mask(instruction, JSR_MAGIC, JSR_JMP_MASK) => {
-            Some(OpCode::Jsr(EffectiveAddress::from_bits(instruction as u8)))
-        }
-        _ if is_magic_mask(instruction, JMP_MAGIC, JSR_JMP_MASK) => {
-            Some(OpCode::Jmp(EffectiveAddress::from_bits(instruction as u8)))
-        }
-        _ if is_magic_mask(instruction, MOVE_FROM_SR_MAGIC, MOVE_X_MASK) => {
-            Some(OpCode::MoveFromSr(MoveToFromReg::from_bits(instruction)))
-        }
-        _ if is_magic_mask(instruction, MOVE_TO_CCR_MAGIC, MOVE_X_MASK) => {
-            Some(OpCode::MoveToCcr(MoveToFromReg::from_bits(instruction)))
-        }
-        _ if is_magic_mask(instruction, MOVE_TO_SR_MAGIC, MOVE_X_MASK) => {
-            Some(OpCode::MoveToSr(MoveToFromReg::from_bits(instruction)))
-        }
         _ if is_magic_mask(instruction, EXT_MAGIC, EXT_MASK) => {
             Some(OpCode::Ext(ExtOpcode::from_bits(instruction as u8)))
         }
-        _ if is_magic_mask(instruction, TAS_MAGIC, MOVE_X_MASK) => {
-            Some(OpCode::Tas(EffectiveAddress::from_bits(instruction as u8)))
-        }
-        _ if is_magic_mask(instruction, NBCD_MAGIC, MOVE_X_MASK) => {
-            Some(OpCode::Nbcd(EffectiveAddress::from_bits(instruction as u8)))
-        }
-        _ if is_magic_mask(instruction, PEA_MAGIC, MOVE_X_MASK) => {
-            Some(OpCode::Pea(EffectiveAddress::from_bits(instruction as u8)))
-        }
-        _ if is_magic_mask(instruction, MOVE_M_MAGIC, MOVE_M_MASK) => {
-            Some(OpCode::MoveM(MoveMOpcode::from_bits(instruction)))
-        }
-        _ => {
-            let high_byte = (instruction >> 8) as u8;
-            if is_magic_mask(high_byte, NEGX_MAGIC, UNARY_MASK) {
-                return Some(OpCode::Negx(SingleEaSizeOpcode::from_bits(
-                    instruction as u8,
-                )));
-            }
-            if is_magic_mask(high_byte, CLR_MAGIC, UNARY_MASK) {
-                return Some(OpCode::Clr(SingleEaSizeOpcode::from_bits(
-                    instruction as u8,
-                )));
-            }
-            if is_magic_mask(high_byte, NEG_MAGIC, UNARY_MASK) {
-                return Some(OpCode::Neg(SingleEaSizeOpcode::from_bits(
-                    instruction as u8,
-                )));
-            }
-            if is_magic_mask(high_byte, NOT_MAGIC, UNARY_MASK) {
-                return Some(OpCode::Not(SingleEaSizeOpcode::from_bits(
-                    instruction as u8,
-                )));
-            }
-            if is_magic_mask(high_byte, TST_MAGIC, UNARY_MASK) {
-                return Some(OpCode::Tst(SingleEaSizeOpcode::from_bits(
-                    instruction as u8,
-                )));
-            }
+        _ => decode_with_address(instruction),
+    }
+}
 
-            let bits_6_9 = (instruction >> 6) as u8 & 0b111;
-            match bits_6_9 {
-                0b111 => Some(OpCode::Lea(LeaChkOpcode::from_bits(instruction))),
-                0b110 => Some(OpCode::Chk(LeaChkOpcode::from_bits(instruction))),
-                _ => None,
-            }
+fn decode_with_address(instruction: u16) -> Option<OpCode> {
+    let ea = EffectiveAddress::from_bits(instruction as u8);
+    let mode = address_mode(instruction)?;
+    let opcode_and_validity = match instruction & ADDRESS_ONLY_MASK {
+        JSR_MAGIC => (OpCode::Jsr(ea), mode.is_control()),
+        JMP_MAGIC => (OpCode::Jmp(ea), mode.is_control()),
+        PEA_MAGIC => (OpCode::Pea(ea), mode.is_control()),
+        TAS_MAGIC => (OpCode::Tas(ea), is_data_alterable(&mode)),
+        NBCD_MAGIC => (OpCode::Nbcd(ea), is_data_alterable(&mode)),
+        MOVE_FROM_SR_MAGIC => (
+            OpCode::MoveFromSr(MoveToFromReg::from_bits(instruction)),
+            is_data_alterable(&mode),
+        ),
+        MOVE_TO_CCR_MAGIC => (
+            OpCode::MoveToCcr(MoveToFromReg::from_bits(instruction)),
+            mode.is_data(),
+        ),
+        MOVE_TO_SR_MAGIC => (
+            OpCode::MoveToSr(MoveToFromReg::from_bits(instruction)),
+            mode.is_data(),
+        ),
+        _ if is_magic_mask(instruction, MOVE_M_MAGIC, MOVE_M_MASK) => {
+            let opcode = MoveMOpcode::from_bits(instruction);
+            let valid = match opcode.direction() {
+                MoveDirection::RegisterToMemory => {
+                    mode.is_control() && mode.is_alterable()
+                        || matches!(mode, AddressMode::AddressWithPreDecrement(_))
+                }
+                MoveDirection::MemoryToRegister => {
+                    mode.is_control() || matches!(mode, AddressMode::AddressWithPostIncrement(_))
+                }
+            };
+            (OpCode::MoveM(opcode), valid)
         }
+        _ if is_magic_mask(instruction, LEA_MAGIC, LEA_CHK_MASK) => (
+            OpCode::Lea(LeaChkOpcode::from_bits(instruction)),
+            mode.is_control(),
+        ),
+        _ if is_magic_mask(instruction, CHK_MAGIC, LEA_CHK_MASK) => (
+            OpCode::Chk(LeaChkOpcode::from_bits(instruction)),
+            mode.is_data(),
+        ),
+        _ => return decode_unary(instruction).filter(|_| is_data_alterable(&mode)),
+    };
+    let (opcode, valid) = opcode_and_validity;
+    valid.then_some(opcode)
+}
+
+fn decode_unary(instruction: u16) -> Option<OpCode> {
+    if size_bits(instruction) == 0b11 {
+        return None;
+    }
+    let opcode = SingleEaSizeOpcode::from_bits(instruction as u8);
+    match (instruction >> 8) as u8 {
+        NEGX_MAGIC => Some(OpCode::Negx(opcode)),
+        CLR_MAGIC => Some(OpCode::Clr(opcode)),
+        NEG_MAGIC => Some(OpCode::Neg(opcode)),
+        NOT_MAGIC => Some(OpCode::Not(opcode)),
+        TST_MAGIC => Some(OpCode::Tst(opcode)),
+        _ => None,
     }
 }
 

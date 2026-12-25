@@ -7,7 +7,7 @@ use std::{
 };
 
 use m68k_emu::{
-    M68k, M68kBus, M68kBusError, M68kSnapshot, Registers, StatusRegister,
+    M68k, M68kBus, M68kBusError, M68kSnapshot, Model, Registers, StatusRegister,
     instruction::{OpCode, decode::decode_instruction},
     state::SNAPSHOT_LENGTH,
 };
@@ -328,7 +328,7 @@ fn decode_fixture_instruction(case: &FixtureCase) -> InstructionResult {
         && let Some(lo) = memory.get(&pc.wrapping_add(1))
     {
         let instruction = ((*hi as u16) << 8) | (*lo as u16);
-        match decode_instruction(instruction) {
+        match decode_instruction(instruction, Model::M68000) {
             Some(opcode) => InstructionResult::Supported(opcode),
             None => InstructionResult::Unsupported(instruction),
         }

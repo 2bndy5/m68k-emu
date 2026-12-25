@@ -1,14 +1,21 @@
-use crate::instruction::{AddSubAndOrEorCmpOpcode, AddaSubaCmpaOpcode, CmpMOpCode, OpCode};
+use super::{address_mode, is_data_alterable, is_readable, size_bits};
+use crate::instruction::{
+    AddSubAndOrEorCmpOpcode, AddaSubaCmpaOpcode, AddressMode, CmpMOpCode, OpCode,
+};
+
+const EOR: u16 = 0b0000_0001_0000_0000;
 
 pub fn decode(instruction: u16) -> Option<OpCode> {
-    let op_mode = (instruction >> 6) & 0b111;
-    match op_mode {
-        0b000..=0b010 => Some(OpCode::Cmp(AddSubAndOrEorCmpOpcode::from_bits(instruction))),
-        0b011 | 0b111 => Some(OpCode::Cmpa(AddaSubaCmpaOpcode::from_bits(instruction))),
-        0b100..=0b110 if ((instruction >> 3) & 0b111) == 0b001 => {
-            Some(OpCode::CmpM(CmpMOpCode::from_bits(instruction)))
-        }
-        0b100..=0b110 => Some(OpCode::Eor(AddSubAndOrEorCmpOpcode::from_bits(instruction))),
-        _ => None,
+    let mode = address_mode(instruction)?;
+    if size_bits(instruction) == 0b11 {
+        return Some(OpCode::Cmpa(AddaSubaCmpaOpcode::from_bits(instruction)));
+    }
+    let opcode = AddSubAndOrEorCmpOpcode::from_bits(instruction);
+    if instruction & EOR == 0 {
+        is_readable(instruction, &mode).then_some(OpCode::Cmp(opcode))
+    } else if matches!(mode, AddressMode::AddressRegister(_)) {
+        Some(OpCode::CmpM(CmpMOpCode::from_bits(instruction)))
+    } else {
+        is_data_alterable(&mode).then_some(OpCode::Eor(opcode))
     }
 }

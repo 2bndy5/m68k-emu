@@ -50,6 +50,35 @@ pub enum AddressMode {
 }
 
 impl AddressMode {
+    /// Whether this mode can hold any data, which excludes address registers.
+    pub const fn is_data(&self) -> bool {
+        !matches!(self, Self::AddressRegister(_))
+    }
+
+    /// Whether this mode refers to memory, including immediate data.
+    pub const fn is_memory(&self) -> bool {
+        !matches!(self, Self::DataRegister(_) | Self::AddressRegister(_))
+    }
+
+    /// Whether this mode names an address without accessing it.
+    pub const fn is_control(&self) -> bool {
+        self.is_memory()
+            && !matches!(
+                self,
+                Self::AddressWithPostIncrement(_)
+                    | Self::AddressWithPreDecrement(_)
+                    | Self::Immediate
+            )
+    }
+
+    /// Whether this mode can be written to.
+    pub const fn is_alterable(&self) -> bool {
+        !matches!(
+            self,
+            Self::PCWithDisplacement | Self::PCWithIndex | Self::Immediate
+        )
+    }
+
     pub fn extension_word_count(&self) -> u32 {
         match self {
             Self::AddressWithDisplacement(_) | Self::AddressWithIndex(_) | Self::AbsoluteShort => 1,
