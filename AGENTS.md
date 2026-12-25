@@ -1,4 +1,4 @@
-# Agent Tracking Log
+# Instructions for agents
 
 ## Constraints and guidelines
 
@@ -6,10 +6,9 @@
   1. reference manuals [in truths/docs/](/truths/docs).
      includes a helpful link to a repo of MD docs in
      [truths/docs/README](truths/docs/README.md).
-  2. The Musashi emulator written in C resides as a
-     [git submodule in truths/musashi/](/truths/musashi).
-  3. The WinUAE (updated fork of UAE) resides as a
-     [git submodule in truths/WinUAE/](/truths/WinUAE/).
+  2. The [Musashi](https://github.com/kstenerud/Musashi) emulator written in C.
+  3. [WinUAE](https://github.com/tonioni/WinUAE), an updated fork of UAE. It is
+     under the GPL, so learn from it but do not copy code.
 - This crate will not use the `std` lib (`#![no_std]`) to support
   deployment in embedded-software. Use the `core` library instead.
 - We don't care about regressions in the rust code until the m68k-emu crate hits
@@ -63,7 +62,7 @@ This project uses [nur](https://nur-taskrunner.github.io/docs) for
 simplifying common dev workflow commands. This means that you can run
 [nu shell commands](https://www.nushell.sh/commands)
 with the prefix `nur -c`; just be sure to navigate to the desired working
-directory because `nur` automatically runs from [directory where nurfile](../) resides.
+directory because `nur` automatically runs from the directory where the [nurfile](/nurfile) resides.
 
 ```shell
 nur -c 'cd dir-here; open "file.json" | print'

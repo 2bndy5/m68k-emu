@@ -7,7 +7,12 @@ Bit `op & 7` of byte `op >> 3` belongs to opcode `op`. Lines A and F and $4AFC
 The opcode tables of WinUAE and Musashi are read separately. If they disagree
 about an opcode that is not settled in OVERRIDES, the script fails.
 
-Run it from the repository root, with both `truths` submodules checked out.
+Give it clones of both emulators. The file was made from these commits:
+
+- https://github.com/tonioni/WinUAE at 0e2f35e4a537d8aef54dde50ab65952be4f4eb47
+- https://github.com/kstenerud/Musashi at 313ebf1bd9f4d0d93341eb5ce21fd8a119e9dbdd
+
+    python generate_valid_opcodes.py path/to/WinUAE path/to/Musashi
 """
 
 import itertools
@@ -15,7 +20,6 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = Path(__file__).with_name("68000-valid-opcodes.bin")
 
 # Opcodes on which the tables disagree: opcode -> valid, settled with M68000PM.
@@ -42,10 +46,10 @@ def fields(names):
     return {MODES[name][0] << 3 | reg for name in names for reg in MODES[name][1]}
 
 
-def winuae():
+def winuae(clone):
     valid = set()
     row = re.compile(r"^([01a-zA-Z ]{19}):(\d)\d\d:[^:]*:[^:]*:[^:]*:[^:]*:\s*(\S+)\s*(.*)$")
-    for line in (ROOT / "truths/WinUAE/table68k").read_text("latin-1").splitlines():
+    for line in (clone / "table68k").read_text("latin-1").splitlines():
         match = row.match(line)
         if not match or match[2] != "0":
             continue
@@ -93,10 +97,10 @@ def expand(pattern):
         yield int("".join(bits), 2)
 
 
-def musashi():
+def musashi(clone):
     letters = dict(zip("A+-DXWLdxI", ["Aind", "Aipi", "Apdi", "Ad16", "Ad8r", "absw", "absl", "PC16", "PC8r", "Immd"]))
     valid = set()
-    text = (ROOT / "truths/Musashi/m68k_in.c").read_text("latin-1")
+    text = (clone / "m68k_in.c").read_text("latin-1")
     table = text.split("M68KMAKE_TABLE_START")[1].split("M68KMAKE_TABLE_END")[0]
     for line in table.splitlines():
         parts = line.split()
@@ -110,8 +114,11 @@ def musashi():
 
 
 def main():
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    winuae_clone, musashi_clone = map(Path, sys.argv[1:])
     always_trap = set(range(0xA000, 0xB000)) | set(range(0xF000, 0x10000)) | {0x4AFC}
-    first, second = winuae() - always_trap, musashi() - always_trap
+    first, second = winuae(winuae_clone) - always_trap, musashi(musashi_clone) - always_trap
     disputed = sorted((first ^ second) - OVERRIDES.keys())
     print(f"WinUAE {len(first)}, Musashi {len(second)}, disputed {len(disputed)}")
     for op in disputed[:200]:

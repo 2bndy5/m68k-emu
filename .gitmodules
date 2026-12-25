@@ -1,9 +1,3 @@
-[submodule "truths/WinUAE"]
-	path = truths/WinUAE
-	url = https://github.com/tonioni/WinUAE.git
-[submodule "truths/Musashi"]
-	path = truths/Musashi
-	url = https://github.com/kstenerud/Musashi.git
 [submodule "tests/single-step-assets"]
 	path = tests/single-step-assets
 	url = https://github.com/SingleStepTests/m68000.git
