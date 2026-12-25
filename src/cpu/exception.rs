@@ -8,6 +8,8 @@ pub(super) mod vector {
     pub const BUS_ERROR: u8 = 2;
     pub const ADDRESS_ERROR: u8 = 3;
     pub const ILLEGAL_INSTRUCTION: u8 = 4;
+    pub const DIVIDE_BY_ZERO: u8 = 5;
+    pub const CHK: u8 = 6;
     pub const LINE_A: u8 = 10;
     pub const LINE_F: u8 = 11;
     pub const TRAP_BASE: u8 = 32;

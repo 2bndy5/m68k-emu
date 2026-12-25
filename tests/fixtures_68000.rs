@@ -17,10 +17,7 @@ const PENDING: &[&str] = &[
     "ANDItoSR",
     "BSR",
     "Bcc",
-    "CHK",
     "DBcc",
-    "DIVS",
-    "DIVU",
     "EORItoCCR",
     "EORItoSR",
     "JMP",
@@ -30,8 +27,6 @@ const PENDING: &[&str] = &[
     "MOVEtoCCR",
     "MOVEtoSR",
     "MOVEtoUSP",
-    "MULS",
-    "MULU",
     "ORItoCCR",
     "ORItoSR",
     "RESET",
@@ -153,6 +148,11 @@ fixture! {
     bchg: "BCHG";
     bclr: "BCLR";
     bset: "BSET";
+    mulu: "MULU";
+    muls: "MULS";
+    divu: "DIVU";
+    divs: "DIVS";
+    chk: "CHK";
 }
 
 #[test]

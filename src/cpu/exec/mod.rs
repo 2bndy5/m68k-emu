@@ -7,6 +7,7 @@ mod arithmetic;
 mod bcd;
 mod bits;
 mod logic;
+mod mul_div;
 mod shift;
 mod transfer;
 
@@ -80,6 +81,11 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
             OpCode::BclrDynamic(opcode) => self.dynamic_bit(BitOperation::Clear, opcode),
             OpCode::BsetStatic(opcode) => self.static_bit(BitOperation::Set, opcode),
             OpCode::BsetDynamic(opcode) => self.dynamic_bit(BitOperation::Set, opcode),
+            OpCode::Mulu(opcode) => self.mulu(opcode),
+            OpCode::Muls(opcode) => self.muls(opcode),
+            OpCode::Divu(opcode) => self.divu(opcode),
+            OpCode::Divs(opcode) => self.divs(opcode),
+            OpCode::Chk(opcode) => self.chk(opcode),
             _ => self.reject_instruction(vector::ILLEGAL_INSTRUCTION),
         }
     }

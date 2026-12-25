@@ -83,3 +83,17 @@ fn tas_write_can_be_dropped() {
     assert_eq!(cpu.step(), 14);
     assert_eq!(cpu.bus.word(0x3000), 0x0080);
 }
+
+#[test]
+fn divide_by_zero_uses_vector_5() {
+    // DIVU D1,D0 and DIVS D1,D0
+    for opcode in [0x80C1, 0x81C1] {
+        let mut cpu = running_at(0x1000, &[opcode, 0x4E71, 0x4E71]);
+        set_d(&mut cpu, 0, 0x1234_5678);
+        cpu.bus.set_long(5 * 4, handler(5));
+        assert_eq!(cpu.step(), 38);
+        assert_eq!(pc(&cpu), handler(5));
+        assert_eq!(d(&cpu, 0), 0x1234_5678);
+        assert_eq!(cpu.bus.long(0x7FFC), 0x1002, "saved PC");
+    }
+}
