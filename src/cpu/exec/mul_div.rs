@@ -125,6 +125,9 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     }
 }
 
+/// The clocks that `DIVU` takes without the bus. The method is by
+/// Jorge Cwik, copyright 2005, under the GPL, version 2 or later. WinUAE has it as
+/// `getDivu68kCycles`.
 fn divu_idle(dividend: u32, divisor: u32) -> u32 {
     let divisor = divisor << 16;
     let mut remainder = dividend;

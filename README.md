@@ -46,7 +46,8 @@ Whatever the emulated program does wrong becomes an exception of the emulated CP
 - Interrupts are sampled between instructions. The real chip samples them at a point near the end of an instruction.
 - The number of clocks of a bus error comes from WinUAE, because the manual and the test suite do not settle it.
 
-### Before the first release
+## License
 
-- Choose a license, and name it in `Cargo.toml`.
-- Settle `divu_idle` in `src/cpu/exec/mul_div.rs` first. It uses the algorithm of WinUAE, which is under the GPL, so it may limit the choice.
+[GPL-3.0-or-later](LICENSE).
+
+The number of clocks that `DIVU` takes is calculated with the method of Jorge Cwik (2005), as found in [WinUAE](https://github.com/tonioni/WinUAE). It is under the GPL, version 2 or later.
