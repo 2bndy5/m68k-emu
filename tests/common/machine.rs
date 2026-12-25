@@ -19,6 +19,8 @@ pub struct Machine {
     pub wait: u32,
     /// Accesses to these even addresses fail.
     pub faults: HashSet<u32>,
+    /// Reads from these even addresses fail.
+    pub read_faults: HashSet<u32>,
     /// Writes to these even addresses fail.
     pub write_faults: HashSet<u32>,
     pub interrupt_level: u8,
@@ -86,7 +88,7 @@ impl M68kBus for Machine {
     fn read(&mut self, access: Access) -> Result<Reply, BusFault> {
         let data = self.word(access.address);
         self.record(access, false, data);
-        if self.faults.contains(&access.address) {
+        if self.faults.contains(&access.address) || self.read_faults.contains(&access.address) {
             return Err(BusFault);
         }
         Ok(Reply {
@@ -178,37 +180,24 @@ pub fn running_at(address: u32, code: &[u16]) -> M68k<Machine> {
     cpu
 }
 
-fn change_registers<D: M68kDebugger>(
-    cpu: &mut M68k<Machine, D>,
-    change: impl FnOnce(&mut [u32; 8], &mut [u32; 7], &mut u16),
-) {
+fn change_registers(cpu: &mut M68k<Machine>, change: impl FnOnce(&mut Registers)) {
     let mut state = cpu.state();
-    let old = state.registers;
-    let mut data = std::array::from_fn(|index| old.data(index).unwrap());
-    let mut addr = std::array::from_fn(|index| old.addr(index).unwrap());
-    let mut sr = old.status().into_bits();
-    change(&mut data, &mut addr, &mut sr);
-    state.registers = Registers::new(
-        data,
-        addr,
-        old.usp(),
-        old.ssp(),
-        StatusRegister::from_bits(sr),
-        old.pc(),
-    );
+    change(&mut state.registers);
     cpu.set_state(state);
 }
 
 pub fn set_d(cpu: &mut M68k<Machine>, index: usize, value: u32) {
-    change_registers(cpu, |data, _, _| data[index] = value);
+    change_registers(cpu, |registers| *registers.data_mut(index).unwrap() = value);
 }
 
 pub fn set_a(cpu: &mut M68k<Machine>, index: usize, value: u32) {
-    change_registers(cpu, |_, addr, _| addr[index] = value);
+    change_registers(cpu, |registers| *registers.addr_mut(index).unwrap() = value);
 }
 
 pub fn set_sr(cpu: &mut M68k<Machine>, value: u16) {
-    change_registers(cpu, |_, _, sr| *sr = value);
+    change_registers(cpu, |registers| {
+        registers.set_status(StatusRegister::from_bits(value));
+    });
 }
 
 pub fn d(cpu: &M68k<Machine>, index: usize) -> u32 {

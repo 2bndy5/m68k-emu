@@ -4,8 +4,8 @@ mod common;
 
 use common::{fixture::Activity, machine::*};
 use m68k_emu::{
-    Access, Acknowledge, BusFault, CpuState, FunctionCode, Lanes, M68k, M68kBus, Reply, RunState,
-    TestAndSetFault, Wait,
+    Access, Acknowledge, BusFault, CpuState, FunctionCode, Lanes, M68k, M68kBus, Registers, Reply,
+    RunState, StatusRegister, TestAndSetFault, Wait,
 };
 
 const NOP: u16 = 0x4E71;
@@ -396,6 +396,11 @@ fn odd_vector_raises_address_error() {
     let frame = cpu.state().registers.ssp();
     assert_eq!(cpu.bus.long(frame + 2), 0x5001, "fault address");
     assert_eq!(cpu.bus.word(frame) & 0x1F, 0b11110, "not an instruction");
+    assert_eq!(
+        cpu.bus.long(frame + 10),
+        32 * 4,
+        "PC is the vector's address"
+    );
 }
 
 #[test]
@@ -545,4 +550,78 @@ fn bus_fault_on_vector_fetch() {
         assert_eq!(cpu.bus.word(frame) & 0x1F, 0b11101);
         assert_eq!(cpu.bus.long(frame + 2), vector * 4);
     }
+}
+
+#[test]
+fn rte_fault_on_the_return_address_has_popped_the_frame() {
+    for fault in [0x7F02, 0x7F04] {
+        let mut cpu = running_at(0x1000, &[0x4E73, NOP, NOP]);
+        let mut state = cpu.state();
+        state.registers.set_ssp(0x7F00);
+        cpu.set_state(state);
+        cpu.bus.set_word(0x7F00, 0x2700);
+        // The new frame is written over the same words.
+        cpu.bus.read_faults.insert(fault);
+        cpu.step();
+        assert_eq!(pc(&cpu), handler(2));
+        assert_eq!(cpu.state().registers.ssp(), 0x7F06 - 14);
+        assert_eq!(cpu.bus.long(0x7F06 - 14 + 2), fault, "fault address");
+    }
+}
+
+#[test]
+fn new_cpu_has_the_default_state() {
+    assert_eq!(M68k::new(Machine::default()).state(), CpuState::default());
+}
+
+#[test]
+fn registers_can_be_changed_one_by_one() {
+    let mut registers = Registers::default();
+    *registers.data_mut(3).unwrap() = 0x33;
+    *registers.addr_mut(6).unwrap() = 0x66;
+    registers.set_usp(0x100);
+    registers.set_ssp(0x200);
+    registers.set_status(StatusRegister::from_bits(0x2704));
+    registers.set_pc(0x300);
+    let mut data = [0; 8];
+    let mut addr = [0; 7];
+    data[3] = 0x33;
+    addr[6] = 0x66;
+    let status = StatusRegister::from_bits(0x2704);
+    let expected = Registers::new(data, addr, 0x100, 0x200, status, 0x300);
+    assert_eq!(registers, expected);
+    assert!(registers.data_mut(8).is_none());
+    assert!(registers.addr_mut(7).is_none(), "A7 is the USP or the SSP");
+}
+
+#[test]
+fn jump_to_starts_a_program() {
+    let mut machine = Machine::default();
+    machine.set_word(0x1000, 0x702A); // MOVEQ #42,D0
+    machine.set_word(0x1002, NOP);
+    let mut cpu = M68k::new(machine);
+    let mut state = cpu.state();
+    state
+        .registers
+        .set_status(StatusRegister::from_bits(0x2700));
+    state.registers.set_ssp(0x8000);
+    cpu.set_state(state);
+    assert_eq!(cpu.jump_to(0x1000), 8);
+    assert_eq!(cpu.state().prefetch, [0x702A, NOP]);
+    assert_eq!((pc(&cpu), run_state(&cpu)), (0x1000, RunState::Running));
+    cpu.step();
+    assert_eq!(d(&cpu, 0), 42);
+}
+
+#[test]
+fn jump_to_a_bad_address_is_a_guest_exception() {
+    let mut cpu = running_at(0x1000, &[STOP, 0x2700, NOP]);
+    cpu.step();
+    cpu.jump_to(0x3001);
+    assert_eq!((pc(&cpu), run_state(&cpu)), (handler(3), RunState::Running));
+
+    let mut cpu = running_at(0x1000, &[NOP; 3]);
+    cpu.bus.faults.insert(0x3000);
+    cpu.jump_to(0x3000);
+    assert_eq!(pc(&cpu), handler(2));
 }

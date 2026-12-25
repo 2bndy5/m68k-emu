@@ -130,7 +130,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
             registers: Registers::default(),
             instruction: 0,
             queued: 0,
-            next_fetch: 0,
+            next_fetch: 4, // So that the PC is 0.
             instruction_address: 0,
             in_exception: false,
             run_state: RunState::Reset,
@@ -155,6 +155,9 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     }
 
     /// Replaces the state of the CPU.
+    ///
+    /// To change only the PC, use [`jump_to`](Self::jump_to), which also
+    /// fetches the instructions there.
     ///
     /// Bits of the status register that a 68000 does not have are cleared.
     pub fn set_state(&mut self, state: CpuState) {
@@ -192,6 +195,24 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
 
     fn next_instruction_address(&self) -> u32 {
         self.next_fetch.wrapping_sub(self.queue_length())
+    }
+
+    /// Continues at `address`, like a `JMP` instruction, and returns the number
+    /// of clocks this took.
+    ///
+    /// This fetches the first two words there. It also starts a CPU that is
+    /// stopped, halted or waiting for a reset, so a loader can run a program
+    /// without a vector table. Set the status register and the stack pointer
+    /// with [`set_state`](Self::set_state) first, as a new CPU is in user mode
+    /// with both at 0.
+    ///
+    /// A bad address raises an exception in the guest.
+    pub fn jump_to(&mut self, address: u32) -> u32 {
+        let start = self.clock;
+        self.run_state = RunState::Running;
+        let result = self.jump(address);
+        self.settle(result);
+        self.clock.wrapping_sub(start) as u32
     }
 
     /// Resets the CPU, like its `RESET` pin. The next [`step`](Self::step)

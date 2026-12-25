@@ -187,11 +187,27 @@ impl Registers {
         self.data.get(index).cloned()
     }
 
-    /// Gets the value of an address register by `index` (0-6).
+    /// Gives access to a data register by `index` (0-7), to change it.
     ///
     /// Returns [`None`] if the `index` is out of bounds.
+    pub fn data_mut(&mut self, index: usize) -> Option<&mut u32> {
+        self.data.get_mut(index)
+    }
+
+    /// Gets the value of an address register by `index` (0-6).
+    ///
+    /// Returns [`None`] if the `index` is out of bounds. A7 is the
+    /// [`usp`](Self::usp) in user mode and the [`ssp`](Self::ssp) in supervisor
+    /// mode.
     pub fn addr(&self, index: usize) -> Option<u32> {
         self.addr.get(index).cloned()
+    }
+
+    /// Gives access to an address register by `index` (0-6), to change it.
+    ///
+    /// Returns [`None`] if the `index` is out of bounds.
+    pub fn addr_mut(&mut self, index: usize) -> Option<&mut u32> {
+        self.addr.get_mut(index)
     }
 
     /// Gets the value of the User Stack Pointer (USP).
@@ -199,9 +215,19 @@ impl Registers {
         self.usp
     }
 
+    /// Sets the User Stack Pointer (USP).
+    pub fn set_usp(&mut self, usp: u32) {
+        self.usp = usp;
+    }
+
     /// Gets the value of the Supervisor Stack Pointer (SSP).
     pub fn ssp(&self) -> u32 {
         self.ssp
+    }
+
+    /// Sets the Supervisor Stack Pointer (SSP).
+    pub fn set_ssp(&mut self, ssp: u32) {
+        self.ssp = ssp;
     }
 
     /// Gets the value of the Program Counter (PC).
@@ -209,19 +235,35 @@ impl Registers {
         self.pc
     }
 
+    /// Sets the Program Counter (PC).
+    ///
+    /// The CPU has already fetched the words at the old PC. To continue
+    /// somewhere else, use [`M68k::jump_to`](crate::M68k::jump_to) instead.
+    pub fn set_pc(&mut self, pc: u32) {
+        self.pc = pc;
+    }
+
     /// Gets the value of the [`StatusRegister`].
     pub fn status(&self) -> StatusRegister {
         self.status
     }
 
+    /// Sets the [`StatusRegister`].
+    pub fn set_status(&mut self, status: StatusRegister) {
+        self.status = status;
+    }
+
     /// Gets the value of the Vector Base Register.
+    ///
+    /// A 68000 does not have this register: its vectors are always at
+    /// address 0.
     pub fn vector_base(&self) -> u32 {
         self.vector_base
     }
 
     /// Builder method to set the vector_base register with a pre-existing value.
     ///
-    /// Only useful for testing and debugging purposes.
+    /// This changes nothing for a 68000, which does not have this register.
     pub fn with_vector_base(self, vector_base: u32) -> Self {
         Self {
             vector_base,

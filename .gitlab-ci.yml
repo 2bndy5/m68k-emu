@@ -82,6 +82,7 @@ test:
   script:
     - rustc --version && cargo --version # Print version info for debugging
     - cargo llvm-cov nextest --profile ci
+    - cargo test --doc # nextest does not run documentation examples
   artifacts:
     reports:
       junit: target/nextest/*/junit.xml

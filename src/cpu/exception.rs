@@ -293,8 +293,16 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     }
 
     fn start_handler(&mut self, vector: u8) -> Exec<()> {
-        let target = self.read_data(u32::from(vector) * 4, Size::Long)?;
-        self.start_jump(target)?;
+        let vector_address = u32::from(vector) * 4;
+        let target = self.read_data(vector_address, Size::Long)?;
+        self.start_jump(target).map_err(|fault| match fault.kind {
+            // The PC still points to the vector if its content is odd.
+            FaultKind::Address => Fault {
+                saved_pc: vector_address,
+                ..fault
+            },
+            FaultKind::Bus => fault,
+        })?;
         self.idle(2);
         self.prefetch()?;
         self.in_exception = false;

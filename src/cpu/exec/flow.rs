@@ -137,7 +137,11 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
 
     pub(super) fn rte(&mut self) -> Exec<()> {
         let status = self.pop(Size::Word)?;
-        let target = self.pop(Size::Long)?;
+        // The whole frame is popped before the PC is read. This shows if the
+        // read fails.
+        let stack = self.registers.ssp;
+        self.registers.ssp = stack.wrapping_add(4);
+        let target = self.read_data(stack, Size::Long)?;
         self.set_status(status as u16);
         self.jump(target)
     }
