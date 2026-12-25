@@ -3,6 +3,8 @@
 use super::{Exec, M68k, M68kBus, exception::vector};
 use crate::{M68kDebugger, OpCode};
 
+mod transfer;
+
 impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     pub(super) fn execute(&mut self, opcode: OpCode) -> Exec<()> {
         match opcode {
@@ -11,6 +13,11 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
             OpCode::LineF => self.reject_instruction(vector::LINE_F),
             OpCode::Trap(number) => self.trap(vector::TRAP_BASE + (number & 0xF)),
             OpCode::Nop => self.prefetch(),
+            OpCode::Move(opcode) => self.move_(opcode),
+            OpCode::MoveA(opcode) => self.movea(opcode),
+            OpCode::MoveQ(opcode) => self.moveq(opcode),
+            OpCode::Lea(opcode) => self.lea(opcode),
+            OpCode::Pea(ea) => self.pea(ea),
             _ => self.reject_instruction(vector::ILLEGAL_INSTRUCTION),
         }
     }

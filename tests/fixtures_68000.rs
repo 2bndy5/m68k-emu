@@ -61,7 +61,6 @@ const PENDING: &[&str] = &[
     "EXT.w",
     "JMP",
     "JSR",
-    "LEA",
     "LINK",
     "LSL.b",
     "LSL.l",
@@ -69,12 +68,6 @@ const PENDING: &[&str] = &[
     "LSR.b",
     "LSR.l",
     "LSR.w",
-    "MOVE.b",
-    "MOVE.l",
-    "MOVE.q",
-    "MOVE.w",
-    "MOVEA.l",
-    "MOVEA.w",
     "MOVEM.l",
     "MOVEM.w",
     "MOVEP.l",
@@ -101,7 +94,6 @@ const PENDING: &[&str] = &[
     "OR.w",
     "ORItoCCR",
     "ORItoSR",
-    "PEA",
     "RESET",
     "ROL.b",
     "ROL.l",
@@ -153,6 +145,14 @@ fixture! {
     line_a: "ILLEGAL_LINEA";
     line_f: "ILLEGAL_LINEF";
     trap: "TRAP";
+    move_b: "MOVE.b";
+    move_w: "MOVE.w";
+    move_l: "MOVE.l";
+    move_q: "MOVE.q";
+    movea_w: "MOVEA.w";
+    movea_l: "MOVEA.l";
+    lea: "LEA";
+    pea: "PEA";
 }
 
 #[test]

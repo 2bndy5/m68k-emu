@@ -6,6 +6,7 @@ use crate::{
 };
 
 mod access;
+mod address;
 mod bus;
 mod exception;
 mod exec;
@@ -88,6 +89,17 @@ struct Fault {
     /// Whether the access belongs to exception processing.
     not_instruction: bool,
     saved_pc: u32,
+}
+
+impl Fault {
+    /// Corrects the saved PC, which depends on how far the chip has advanced
+    /// its PC at the time of the access.
+    fn with_pc_offset(self, offset: i32) -> Self {
+        Self {
+            saved_pc: self.saved_pc.wrapping_add_signed(offset),
+            ..self
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
