@@ -2,6 +2,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod bus;
+pub mod cpu;
 pub use bus::M68kBus;
 
 mod debugger;
@@ -96,7 +97,7 @@ where
                 // execute instruction
                 let cycles = self.execute(instruction)?;
                 self.debugger
-                    .on_execute_end(pc, &instruction, cycles, &self.registers);
+                    .on_execute_end(pc, &instruction, cycles.into(), &self.registers);
                 Ok(cycles)
             }
             M68kState::Stopped => Err(M68kError::CPUHalted),
@@ -131,7 +132,7 @@ mod tests {
             &self,
             _start_pc: u32,
             _opcode: &OpCode,
-            _cycles: u8,
+            _cycles: u32,
             _registers: &crate::Registers,
         ) {
             self.execute_end_calls.set(self.execute_end_calls.get() + 1);
@@ -172,9 +173,9 @@ mod tests {
     }
 
     impl M68kDebugger for ExceptionProbe {
-        fn on_exception(&self, vector: ExceptionVector, _stacked_pc: u32, _status_register: u16) {
+        fn on_exception(&self, vector: u8, _stacked_pc: u32, _status_register: u16) {
             self.exception_calls.set(self.exception_calls.get() + 1);
-            self.last_vector.set(Some(vector as u8));
+            self.last_vector.set(Some(vector));
         }
     }
 

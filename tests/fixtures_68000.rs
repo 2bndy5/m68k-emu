@@ -1,0 +1,319 @@
+//! Runs every single-step fixture and compares everything it records.
+
+mod common;
+
+use common::{
+    fixture::{Activity, Case, State, all_file_stems, load},
+    machine::Machine,
+};
+use m68k_emu::{
+    Registers, StatusRegister,
+    cpu::{CpuState, M68k, RunState},
+};
+
+/// Files whose instructions are not implemented yet.
+const PENDING: &[&str] = &[
+    "ABCD",
+    "ADD.b",
+    "ADD.l",
+    "ADD.w",
+    "ADDA.l",
+    "ADDA.w",
+    "ADDX.b",
+    "ADDX.l",
+    "ADDX.w",
+    "AND.b",
+    "AND.l",
+    "AND.w",
+    "ANDItoCCR",
+    "ANDItoSR",
+    "ASL.b",
+    "ASL.l",
+    "ASL.w",
+    "ASR.b",
+    "ASR.l",
+    "ASR.w",
+    "BCHG",
+    "BCLR",
+    "BSET",
+    "BSR",
+    "BTST",
+    "Bcc",
+    "CHK",
+    "CLR.b",
+    "CLR.l",
+    "CLR.w",
+    "CMP.b",
+    "CMP.l",
+    "CMP.w",
+    "CMPA.l",
+    "CMPA.w",
+    "DBcc",
+    "DIVS",
+    "DIVU",
+    "EOR.b",
+    "EOR.l",
+    "EOR.w",
+    "EORItoCCR",
+    "EORItoSR",
+    "EXG",
+    "EXT.l",
+    "EXT.w",
+    "JMP",
+    "JSR",
+    "LEA",
+    "LINK",
+    "LSL.b",
+    "LSL.l",
+    "LSL.w",
+    "LSR.b",
+    "LSR.l",
+    "LSR.w",
+    "MOVE.b",
+    "MOVE.l",
+    "MOVE.q",
+    "MOVE.w",
+    "MOVEA.l",
+    "MOVEA.w",
+    "MOVEM.l",
+    "MOVEM.w",
+    "MOVEP.l",
+    "MOVEP.w",
+    "MOVEfromSR",
+    "MOVEfromUSP",
+    "MOVEtoCCR",
+    "MOVEtoSR",
+    "MOVEtoUSP",
+    "MULS",
+    "MULU",
+    "NBCD",
+    "NEG.b",
+    "NEG.l",
+    "NEG.w",
+    "NEGX.b",
+    "NEGX.l",
+    "NEGX.w",
+    "NOT.b",
+    "NOT.l",
+    "NOT.w",
+    "OR.b",
+    "OR.l",
+    "OR.w",
+    "ORItoCCR",
+    "ORItoSR",
+    "PEA",
+    "RESET",
+    "ROL.b",
+    "ROL.l",
+    "ROL.w",
+    "ROR.b",
+    "ROR.l",
+    "ROR.w",
+    "ROXL.b",
+    "ROXL.l",
+    "ROXL.w",
+    "ROXR.b",
+    "ROXR.l",
+    "ROXR.w",
+    "RTE",
+    "RTR",
+    "RTS",
+    "SBCD",
+    "STOP",
+    "SUB.b",
+    "SUB.l",
+    "SUB.w",
+    "SUBA.l",
+    "SUBA.w",
+    "SUBX.b",
+    "SUBX.l",
+    "SUBX.w",
+    "SWAP",
+    "Scc",
+    "TAS",
+    "TRAPV",
+    "TST.b",
+    "TST.l",
+    "TST.w",
+    "UNLINK",
+];
+
+/// Cases that are allowed to differ, as (case name, reason).
+const KNOWN_MISMATCHES: &[(&str, &str)] = &[];
+
+macro_rules! fixture {
+    ($($name:ident: $stem:literal;)*) => {
+        const TESTED: &[&str] = &[$($stem),*];
+        $(#[test] fn $name() { run_file($stem); })*
+    };
+}
+
+fixture! {
+    nop: "NOP";
+    line_a: "ILLEGAL_LINEA";
+    line_f: "ILLEGAL_LINEF";
+    trap: "TRAP";
+}
+
+#[test]
+fn every_file_is_tested_or_listed_as_pending() {
+    let mut listed: Vec<&str> = TESTED.iter().chain(PENDING).copied().collect();
+    listed.sort();
+    assert_eq!(listed, all_file_stems());
+}
+
+fn run_file(stem: &str) {
+    let cases = load(stem);
+    let mut failures = Vec::new();
+    for case in &cases {
+        let differences = run_case(case);
+        let is_known = KNOWN_MISMATCHES.iter().any(|(name, _)| *name == case.name);
+        if differences.is_empty() == is_known {
+            let differences = if is_known {
+                "listed in KNOWN_MISMATCHES, but it matches".to_owned()
+            } else {
+                differences.join("\n    ")
+            };
+            failures.push(format!("{}\n    {differences}", case.name));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{stem}: {} of {} cases pass\n{}",
+        cases.len() - failures.len(),
+        cases.len(),
+        failures[..failures.len().min(3)].join("\n")
+    );
+}
+
+/// Runs one case and describes every difference from the recording.
+fn run_case(case: &Case) -> Vec<String> {
+    let mut machine = Machine::default();
+    for (address, value) in &case.initial.ram {
+        machine.set_word(*address, *value);
+    }
+    let mut cpu = M68k::new(machine);
+    cpu.set_state(initial_state(&case.initial));
+    let clocks = cpu.step();
+
+    let state = cpu.state();
+    let registers = state.registers;
+    // A stopped CPU has not refilled its queue, so it is one instruction behind.
+    let prefetch_address = match state.run_state {
+        RunState::Stopped => registers.pc(),
+        _ => registers.pc().wrapping_add(4),
+    };
+    let expected = &case.last;
+    let mut differences = Vec::new();
+    let mut compare = |what: String, got: u32, want: u32| {
+        if got != want {
+            differences.push(format!("{what}: got {got:08X}, expected {want:08X}"));
+        }
+    };
+    for index in 0..8 {
+        let got = registers.data(index).unwrap();
+        compare(format!("D{index}"), got, expected.data[index]);
+    }
+    for index in 0..7 {
+        let got = registers.addr(index).unwrap();
+        compare(format!("A{index}"), got, expected.addr[index]);
+    }
+    compare("USP".into(), registers.usp(), expected.usp);
+    compare("SSP".into(), registers.ssp(), expected.ssp);
+    let sr = registers.status().into_bits();
+    compare("SR".into(), sr.into(), expected.sr.into());
+    compare(
+        "prefetch address".into(),
+        prefetch_address,
+        expected.prefetch_address,
+    );
+    for index in 0..2 {
+        compare(
+            format!("prefetch {index}"),
+            state.prefetch[index].into(),
+            expected.prefetch[index].into(),
+        );
+    }
+    for (address, value) in &expected.ram {
+        let got = cpu.bus.word(*address);
+        compare(format!("RAM {address:06X}"), got.into(), (*value).into());
+    }
+    compare("clocks".into(), clocks, case.clocks);
+    compare("clock".into(), state.clock as u32, case.clocks);
+
+    let got = normalize(&cpu.bus.log);
+    let want = normalize(&case.activity);
+    if got != want {
+        differences.push(format!(
+            "activity\n      got      {}\n      expected {}",
+            describe(&got),
+            describe(&want)
+        ));
+    }
+    differences
+}
+
+fn initial_state(state: &State) -> CpuState {
+    CpuState {
+        registers: Registers::new(
+            state.data,
+            state.addr,
+            state.usp,
+            state.ssp,
+            StatusRegister::from_bits(state.sr),
+            state.prefetch_address.wrapping_sub(4),
+        ),
+        prefetch: state.prefetch,
+        run_state: RunState::Running,
+        trace_pending: false,
+        interrupt_level: 0,
+        clock: 0,
+    }
+}
+
+/// Makes activity comparable: odd accesses never reach the bus, so they count
+/// as idle time, and only the active byte lanes carry data.
+fn normalize(activity: &[Activity]) -> Vec<Activity> {
+    let mut result: Vec<Activity> = Vec::new();
+    for item in activity {
+        let mut item = item.clone();
+        if let Activity::FaultedAccess { .. } = item {
+            item = Activity::Idle(4);
+        }
+        if let Activity::Access {
+            upper, lower, data, ..
+        } = &mut item
+        {
+            *data &= if *upper { 0xFF00 } else { 0 } | if *lower { 0x00FF } else { 0 };
+        }
+        match (result.last_mut(), &item) {
+            (Some(Activity::Idle(total)), Activity::Idle(clocks)) => *total += clocks,
+            _ => result.push(item),
+        }
+    }
+    result
+}
+
+fn describe(activity: &[Activity]) -> String {
+    let items = activity.iter().map(|item| match item {
+        Activity::Idle(clocks) => format!("n{clocks}"),
+        Activity::Access {
+            write,
+            address,
+            function_code,
+            upper,
+            lower,
+            data,
+        } => {
+            let kind = if *write { 'w' } else { 'r' };
+            let lanes = match (upper, lower) {
+                (true, true) => "",
+                (true, false) => "U",
+                _ => "L",
+            };
+            format!("{kind}{lanes}{function_code}[{address:06X}]={data:04X}")
+        }
+        Activity::FaultedAccess { address, .. } => format!("fault[{address:06X}]"),
+    });
+    items.collect::<Vec<_>>().join(" ")
+}

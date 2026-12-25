@@ -1,0 +1,120 @@
+//! Exception entry.
+
+use super::{Exec, Fault, FaultKind, M68k, M68kBus, RunState, access::LongOrder};
+use crate::{M68kDebugger, instruction::Size};
+
+/// Vector numbers used by the CPU itself.
+pub(super) mod vector {
+    pub const BUS_ERROR: u8 = 2;
+    pub const ADDRESS_ERROR: u8 = 3;
+    pub const ILLEGAL_INSTRUCTION: u8 = 4;
+    pub const LINE_A: u8 = 10;
+    pub const LINE_F: u8 = 11;
+    pub const TRAP_BASE: u8 = 32;
+}
+
+/// Idle clocks before most exceptions are stacked.
+const LEAD_IDLE: u32 = 4;
+
+impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
+    /// Raises an exception that replaces the current instruction.
+    ///
+    /// The handler returns to this same instruction.
+    pub(super) fn reject_instruction(&mut self, vector: u8) -> Exec<()> {
+        self.enter_exception(vector, LEAD_IDLE, self.instruction_address)
+    }
+
+    /// Raises an exception that the current instruction asks for.
+    pub(super) fn trap(&mut self, vector: u8) -> Exec<()> {
+        self.enter_exception(vector, LEAD_IDLE, self.following_address())
+    }
+
+    /// Stacks the three-word frame and starts the handler of `vector`.
+    pub(super) fn enter_exception(
+        &mut self,
+        vector: u8,
+        lead_idle: u32,
+        return_pc: u32,
+    ) -> Exec<()> {
+        self.in_exception = true;
+        self.idle(lead_idle);
+        let sr = self.enter_supervisor_mode();
+        self.debugger.on_exception(vector, return_pc, sr);
+
+        let frame = self.registers.ssp.wrapping_sub(6);
+        self.registers.ssp = frame;
+        self.push_word(frame, 4, return_pc as u16)?;
+        self.push_word(frame, 0, sr)?;
+        self.push_word(frame, 2, (return_pc >> 16) as u16)?;
+        self.start_handler(vector)
+    }
+
+    /// Stacks the seven-word frame of a bus or address error.
+    ///
+    /// Another fault on the way halts the CPU.
+    pub(super) fn enter_fault(&mut self, fault: Fault) {
+        self.in_exception = true;
+        if self.stack_fault(fault).is_err() {
+            self.in_exception = false;
+            self.run_state = RunState::Halted;
+        }
+    }
+
+    fn stack_fault(&mut self, fault: Fault) -> Exec<()> {
+        let (vector, lead_idle) = match fault.kind {
+            FaultKind::Address => (vector::ADDRESS_ERROR, 8),
+            // WinUAE's value. The manual's table has the same total for both
+            // errors, but the fixtures show more for address errors.
+            FaultKind::Bus => (vector::BUS_ERROR, 12),
+        };
+        self.idle(lead_idle);
+        let sr = self.enter_supervisor_mode();
+        self.debugger.on_exception(vector, fault.saved_pc, sr);
+
+        // The unused bits hold a part of the instruction.
+        let status = self.instruction & 0xFFE0
+            | u16::from(!fault.write) << 4
+            | u16::from(fault.not_instruction) << 3
+            | fault.function_code as u16;
+        let frame = self.registers.ssp.wrapping_sub(14);
+        self.registers.ssp = frame;
+        self.push_word(frame, 12, fault.saved_pc as u16)?;
+        self.push_word(frame, 8, sr)?;
+        self.push_word(frame, 10, (fault.saved_pc >> 16) as u16)?;
+        self.push_word(frame, 6, self.instruction)?;
+        self.push_word(frame, 4, fault.address as u16)?;
+        self.push_word(frame, 0, status)?;
+        self.push_word(frame, 2, (fault.address >> 16) as u16)?;
+        self.start_handler(vector)
+    }
+
+    fn push_word(&mut self, frame: u32, offset: u32, value: u16) -> Exec<()> {
+        self.write_data(
+            frame.wrapping_add(offset),
+            value.into(),
+            Size::Word,
+            LongOrder::HighFirst,
+        )
+    }
+
+    /// Returns the status register from before the change.
+    fn enter_supervisor_mode(&mut self) -> u16 {
+        let status = self.registers.status;
+        self.registers.status = status.with_sys(
+            status
+                .sys()
+                .with_supervisor_state(true)
+                .with_trace_mode(false),
+        );
+        status.into_bits()
+    }
+
+    fn start_handler(&mut self, vector: u8) -> Exec<()> {
+        let target = self.read_data(u32::from(vector) * 4, Size::Long)?;
+        self.start_jump(target)?;
+        self.idle(2);
+        self.prefetch()?;
+        self.in_exception = false;
+        Ok(())
+    }
+}

@@ -1,4 +1,4 @@
-use crate::{Registers, exception::ExceptionVector, instruction::OpCode};
+use crate::{Registers, instruction::OpCode};
 
 /// A debug probe interface for observing CPU execution.
 pub trait M68kDebugger {
@@ -13,7 +13,7 @@ pub trait M68kDebugger {
         &self,
         pc_start: u32,
         instruction: &OpCode,
-        cycles: u8,
+        cycles: u32,
         registers: &Registers,
     ) {
         let _ = pc_start;
@@ -22,8 +22,10 @@ pub trait M68kDebugger {
         let _ = registers;
     }
 
-    /// Called when an exception is raised.
-    fn on_exception(&self, vector: ExceptionVector, stacked_pc: u32, status_register: u16) {
+    /// Called when an exception is raised, with its vector number.
+    ///
+    /// `stacked_pc` is the address the handler can return to.
+    fn on_exception(&self, vector: u8, stacked_pc: u32, status_register: u16) {
         let _ = vector;
         let _ = stacked_pc;
         let _ = status_register;

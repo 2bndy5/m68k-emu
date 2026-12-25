@@ -149,7 +149,7 @@ where
         self.resume_stopped();
 
         let old_sr = self.registers.status.into_bits();
-        self.debugger.on_exception(vector, stacked_pc, old_sr);
+        self.debugger.on_exception(vector as u8, stacked_pc, old_sr);
         self.enter_exception_supervisor_state();
         self.stack_group2_frame_68000(stacked_pc, old_sr)?;
         self.jump_to_vector(vector)?;
