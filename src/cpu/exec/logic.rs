@@ -1,20 +1,16 @@
 //! Logic instructions, `Scc` and `TAS`.
 
+use super::arithmetic::if_long;
 use crate::{
     M68kDebugger,
-    cpu::{
-        Exec, M68k, M68kBus,
-        address::{Operand, mode_of},
-    },
-    instruction::{
-        AddressMode, Condition, EffectiveAddress, SccDbccOpcode, SingleEaSizeOpcode, Size,
-    },
+    cpu::{Exec, M68k, M68kBus, address::Operand},
+    instruction::{Condition, EffectiveAddress, SccDbccOpcode, SingleEaSizeOpcode, Size},
 };
 
 impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     pub(super) fn not(&mut self, opcode: SingleEaSizeOpcode) -> Exec<()> {
         let size = opcode.size();
-        self.modify(opcode.ea(), size, 2, |cpu, old| {
+        self.modify(opcode.ea(), size, if_long(size, 2), |cpu, old| {
             cpu.set_logic_flags(!old, size);
             !old
         })
@@ -45,16 +41,12 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     }
 
     pub(super) fn scc(&mut self, opcode: SccDbccOpcode) -> Exec<()> {
-        let value = if self.is_true(opcode.condition()) {
-            0xFF
+        let (value, register_idle) = if self.is_true(opcode.condition()) {
+            (0xFF, 2)
         } else {
-            0
+            (0, 0)
         };
-        self.modify(opcode.ea(), Size::Byte, 0, |_, _| value)?;
-        if value != 0 && matches!(mode_of(opcode.ea()), AddressMode::DataRegister(_)) {
-            self.idle(2);
-        }
-        Ok(())
+        self.modify(opcode.ea(), Size::Byte, register_idle, |_, _| value)
     }
 
     pub(super) fn tas(&mut self, ea: EffectiveAddress) -> Exec<()> {

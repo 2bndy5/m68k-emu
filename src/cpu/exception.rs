@@ -10,6 +10,8 @@ pub(super) mod vector {
     pub const ILLEGAL_INSTRUCTION: u8 = 4;
     pub const DIVIDE_BY_ZERO: u8 = 5;
     pub const CHK: u8 = 6;
+    pub const TRAPV: u8 = 7;
+    pub const PRIVILEGE_VIOLATION: u8 = 8;
     pub const LINE_A: u8 = 10;
     pub const LINE_F: u8 = 11;
     pub const TRAP_BASE: u8 = 32;
@@ -41,6 +43,14 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
         self.in_exception = true;
         self.idle(lead_idle);
         let sr = self.enter_supervisor_mode();
+        self.stack_exception(vector, sr, return_pc)
+    }
+
+    /// The part of an exception after the change to supervisor mode.
+    ///
+    /// `sr` is the status register from before that change.
+    pub(super) fn stack_exception(&mut self, vector: u8, sr: u16, return_pc: u32) -> Exec<()> {
+        self.in_exception = true;
         self.debugger.on_exception(vector, return_pc, sr);
 
         let frame = self.registers.ssp.wrapping_sub(6);
@@ -100,7 +110,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     }
 
     /// Returns the status register from before the change.
-    fn enter_supervisor_mode(&mut self) -> u16 {
+    pub(super) fn enter_supervisor_mode(&mut self) -> u16 {
         let status = self.registers.status;
         self.registers.status = status.with_sys(
             status

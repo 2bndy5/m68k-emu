@@ -6,7 +6,7 @@
 use super::arithmetic::Alu;
 use crate::{
     ControlCodeRegister, M68kDebugger,
-    cpu::{Exec, M68k, M68kBus, access::LongOrder, address::mode_of},
+    cpu::{Exec, M68k, M68kBus, access::LongOrder},
     instruction::{AbcdSbcdOpcode, ArithmeticExtendMode, EffectiveAddress, Size},
 };
 
@@ -48,11 +48,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     }
 
     pub(super) fn nbcd(&mut self, ea: EffectiveAddress) -> Exec<()> {
-        self.modify(ea, Size::Byte, 0, |cpu, old| cpu.decimal(Alu::Sub, 0, old))?;
-        if !mode_of(ea).is_memory() {
-            self.idle(2);
-        }
-        Ok(())
+        self.modify(ea, Size::Byte, 2, |cpu, old| cpu.decimal(Alu::Sub, 0, old))
     }
 }
 

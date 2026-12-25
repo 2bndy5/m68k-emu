@@ -6,17 +6,23 @@ use crate::{M68kDebugger, OpCode};
 mod arithmetic;
 mod bcd;
 mod bits;
+mod flow;
 mod logic;
 mod mul_div;
 mod shift;
+mod system;
 mod transfer;
 
 use arithmetic::Alu;
 use bits::BitOperation;
 use shift::Shift;
+use system::{StatusPart, is_privileged};
 
 impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     pub(super) fn execute(&mut self, opcode: OpCode) -> Exec<()> {
+        if is_privileged(&opcode) && !self.is_supervisor() {
+            return self.reject_instruction(vector::PRIVILEGE_VIOLATION);
+        }
         match opcode {
             OpCode::Illegal => self.reject_instruction(vector::ILLEGAL_INSTRUCTION),
             OpCode::LineA => self.reject_instruction(vector::LINE_A),
@@ -86,7 +92,27 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
             OpCode::Divu(opcode) => self.divu(opcode),
             OpCode::Divs(opcode) => self.divs(opcode),
             OpCode::Chk(opcode) => self.chk(opcode),
-            _ => self.reject_instruction(vector::ILLEGAL_INSTRUCTION),
+            OpCode::Bra(opcode) | OpCode::Bcc(opcode) => self.branch(opcode),
+            OpCode::Bsr(opcode) => self.bsr(opcode),
+            OpCode::Dbcc(opcode) => self.dbcc(opcode),
+            OpCode::Jmp(ea) => self.jmp(ea),
+            OpCode::Jsr(ea) => self.jsr(ea),
+            OpCode::Rts => self.rts(),
+            OpCode::Rtr => self.rtr(),
+            OpCode::Rte => self.rte(),
+            OpCode::Trapv => self.trapv(),
+            OpCode::OriToCcr => self.change_status(Alu::Or, StatusPart::Conditions),
+            OpCode::OriToSr => self.change_status(Alu::Or, StatusPart::All),
+            OpCode::AndiToCcr => self.change_status(Alu::And, StatusPart::Conditions),
+            OpCode::AndiToSr => self.change_status(Alu::And, StatusPart::All),
+            OpCode::EoriToCcr => self.change_status(Alu::Eor, StatusPart::Conditions),
+            OpCode::EoriToSr => self.change_status(Alu::Eor, StatusPart::All),
+            OpCode::MoveToCcr(opcode) => self.move_to_status(StatusPart::Conditions, opcode),
+            OpCode::MoveToSr(opcode) => self.move_to_status(StatusPart::All, opcode),
+            OpCode::MoveFromSr(opcode) => self.move_from_sr(opcode),
+            OpCode::MoveUsp(opcode) => self.move_usp(opcode),
+            OpCode::Reset => self.reset_devices(),
+            OpCode::Stop => self.stop(),
         }
     }
 }

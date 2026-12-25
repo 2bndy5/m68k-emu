@@ -97,3 +97,36 @@ fn divide_by_zero_uses_vector_5() {
         assert_eq!(cpu.bus.long(0x7FFC), 0x1002, "saved PC");
     }
 }
+
+#[test]
+fn expired_dbcc_also_fetches_from_the_target() {
+    // DBF D0,$0F00 with D0 = 0. No fixture covers this. The manual gives 14
+    // clocks and 3 reads.
+    let mut cpu = running_at(0x1000, &[0x51C8, 0xFEFE, 0x4E71, 0x4E71]);
+    assert_eq!(cpu.step(), 14);
+    assert_eq!(pc(&cpu), 0x1004);
+    assert_eq!(d(&cpu, 0), 0xFFFF);
+    let addresses: Vec<u32> = cpu
+        .bus
+        .log
+        .iter()
+        .filter_map(|item| match item {
+            Activity::Access { address, .. } => Some(*address),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(addresses, [0x0F00, 0x1004, 0x1006]);
+}
+
+#[test]
+fn reset_instruction_resets_devices() {
+    let mut cpu = running_at(0x1000, &[0x4E70, 0x4E71, 0x4E71]);
+    assert_eq!(cpu.step(), 132);
+    assert_eq!(cpu.bus.device_resets, 1);
+
+    set_sr(&mut cpu, 0);
+    let mut cpu = running_at(0x1000, &[0x4E70, 0x4E71, 0x4E71]);
+    set_sr(&mut cpu, 0);
+    cpu.step();
+    assert_eq!(cpu.bus.device_resets, 0, "privileged");
+}

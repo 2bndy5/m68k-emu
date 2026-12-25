@@ -11,32 +11,6 @@ use m68k_emu::{
     cpu::{CpuState, M68k, RunState},
 };
 
-/// Files whose instructions are not implemented yet.
-const PENDING: &[&str] = &[
-    "ANDItoCCR",
-    "ANDItoSR",
-    "BSR",
-    "Bcc",
-    "DBcc",
-    "EORItoCCR",
-    "EORItoSR",
-    "JMP",
-    "JSR",
-    "MOVEfromSR",
-    "MOVEfromUSP",
-    "MOVEtoCCR",
-    "MOVEtoSR",
-    "MOVEtoUSP",
-    "ORItoCCR",
-    "ORItoSR",
-    "RESET",
-    "RTE",
-    "RTR",
-    "RTS",
-    "STOP",
-    "TRAPV",
-];
-
 /// Cases that are allowed to differ, as (case name, reason).
 const KNOWN_MISMATCHES: &[(&str, &str)] = &[];
 
@@ -153,13 +127,35 @@ fixture! {
     divu: "DIVU";
     divs: "DIVS";
     chk: "CHK";
+    bcc: "Bcc";
+    bsr: "BSR";
+    dbcc: "DBcc";
+    jmp: "JMP";
+    jsr: "JSR";
+    rts: "RTS";
+    rtr: "RTR";
+    rte: "RTE";
+    trapv: "TRAPV";
+    stop: "STOP";
+    reset: "RESET";
+    move_fromsr: "MOVEfromSR";
+    move_tosr: "MOVEtoSR";
+    move_toccr: "MOVEtoCCR";
+    move_fromusp: "MOVEfromUSP";
+    move_tousp: "MOVEtoUSP";
+    andi_toccr: "ANDItoCCR";
+    andi_tosr: "ANDItoSR";
+    ori_toccr: "ORItoCCR";
+    ori_tosr: "ORItoSR";
+    eori_toccr: "EORItoCCR";
+    eori_tosr: "EORItoSR";
 }
 
 #[test]
-fn every_file_is_tested_or_listed_as_pending() {
-    let mut listed: Vec<&str> = TESTED.iter().chain(PENDING).copied().collect();
-    listed.sort();
-    assert_eq!(listed, all_file_stems());
+fn every_file_is_tested() {
+    let mut tested = TESTED.to_vec();
+    tested.sort();
+    assert_eq!(tested, all_file_stems());
 }
 
 fn run_file(stem: &str) {
@@ -210,13 +206,11 @@ fn run_case(case: &Case) -> Vec<String> {
             differences.push(format!("{what}: got {got:08X}, expected {want:08X}"));
         }
     };
-    for index in 0..8 {
-        let got = registers.data(index).unwrap();
-        compare(format!("D{index}"), got, expected.data[index]);
+    for (index, want) in expected.data.iter().enumerate() {
+        compare(format!("D{index}"), registers.data(index).unwrap(), *want);
     }
-    for index in 0..7 {
-        let got = registers.addr(index).unwrap();
-        compare(format!("A{index}"), got, expected.addr[index]);
+    for (index, want) in expected.addr.iter().enumerate() {
+        compare(format!("A{index}"), registers.addr(index).unwrap(), *want);
     }
     compare("USP".into(), registers.usp(), expected.usp);
     compare("SSP".into(), registers.ssp(), expected.ssp);

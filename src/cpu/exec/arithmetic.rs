@@ -64,12 +64,12 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
 
     /// Reads an operand, changes it and writes it back.
     ///
-    /// A long in a register takes `long_idle` more clocks.
+    /// Changing a register takes `register_idle` more clocks.
     pub(super) fn modify(
         &mut self,
         ea: EffectiveAddress,
         size: Size,
-        long_idle: u32,
+        register_idle: u32,
         change: impl FnOnce(&mut Self, u32) -> u32,
     ) -> Exec<()> {
         let operand = self.resolve(ea, size)?;
@@ -79,9 +79,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
             Operand::Data(register) => {
                 self.set_data_register(register, new, size);
                 self.prefetch()?;
-                if size == Size::Long {
-                    self.idle(long_idle);
-                }
+                self.idle(register_idle);
                 Ok(())
             }
             Operand::Memory { address, .. } => {
@@ -99,7 +97,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
         let register = opcode.data_reg();
         if opcode.direction() == OperationOrder::DnToEa {
             let source = self.data_register(register);
-            return self.modify(opcode.ea(), size, 4, |cpu, old| {
+            return self.modify(opcode.ea(), size, if_long(size, 4), |cpu, old| {
                 cpu.calculate(operation, old, source, size)
             });
         }
@@ -117,7 +115,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     pub(super) fn alu_immediate(&mut self, operation: Alu, opcode: ImmediateEaOpcode) -> Exec<()> {
         let size = opcode.size();
         let source = self.immediate(size)?;
-        self.modify(opcode.ea(), size, 4, |cpu, old| {
+        self.modify(opcode.ea(), size, if_long(size, 4), |cpu, old| {
             cpu.calculate(operation, old, source, size)
         })
     }
@@ -132,7 +130,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
             return self.alu_address_register(operation, register, source, 4);
         }
         let size = opcode.size();
-        self.modify(opcode.ea(), size, 4, |cpu, old| {
+        self.modify(opcode.ea(), size, if_long(size, 4), |cpu, old| {
             cpu.calculate(operation, old, source, size)
         })
     }
@@ -306,14 +304,14 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
 
     pub(super) fn neg(&mut self, opcode: SingleEaSizeOpcode) -> Exec<()> {
         let size = opcode.size();
-        self.modify(opcode.ea(), size, 2, |cpu, old| {
+        self.modify(opcode.ea(), size, if_long(size, 2), |cpu, old| {
             cpu.calculate(Alu::Sub, 0, old, size)
         })
     }
 
     pub(super) fn negx(&mut self, opcode: SingleEaSizeOpcode) -> Exec<()> {
         let size = opcode.size();
-        self.modify(opcode.ea(), size, 2, |cpu, old| {
+        self.modify(opcode.ea(), size, if_long(size, 2), |cpu, old| {
             cpu.calculate_extended(Alu::Sub, 0, old, size)
         })
     }
@@ -321,7 +319,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     /// The chip reads the operand although it does not need it.
     pub(super) fn clr(&mut self, opcode: SingleEaSizeOpcode) -> Exec<()> {
         let size = opcode.size();
-        self.modify(opcode.ea(), size, 2, |cpu, _| {
+        self.modify(opcode.ea(), size, if_long(size, 2), |cpu, _| {
             cpu.set_logic_flags(0, size);
             0
         })
@@ -356,4 +354,9 @@ fn long_source_idle(source: EffectiveAddress) -> u32 {
     } else {
         4
     }
+}
+
+/// Clocks that only an operation on a long takes.
+pub(super) fn if_long(size: Size, clocks: u32) -> u32 {
+    if size == Size::Long { clocks } else { 0 }
 }

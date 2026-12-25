@@ -36,6 +36,11 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
         }
     }
 
+    /// Tells the machine to reset its devices.
+    pub(super) fn assert_reset(&mut self) {
+        self.bus.reset_devices(self.clock);
+    }
+
     pub(super) fn function_code(&self, space: Space) -> FunctionCode {
         match (self.is_supervisor(), space) {
             (false, Space::Data) => FunctionCode::UserData,
