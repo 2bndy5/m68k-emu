@@ -1,0 +1,28 @@
+name: Pull request title
+
+# A pull request is squashed into one commit that has its title. The changelog is made from those.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  check:
+    name: Check for a conventional commit title
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          types='add|build|chore|ci|deprecate|docs|feat|fix|perf|refactor|remove|revert|security|style|test'
+          if [[ ! "$TITLE" =~ ^($types)(\([a-z0-9,/_-]+\))?!?:\ [^\ ] ]]; then
+            echo "::error::The title must look like 'feat: add the 68010'. Types: ${types//|/, }"
+            exit 1
+          fi

@@ -1,0 +1,47 @@
+# https://release-plz.dev/docs/config
+[workspace]
+git_tag_name = "v{{ version }}"
+git_release_name = "v{{ version }}"
+# Only merging the release pull request makes a release.
+release_always = false
+release_commits = "^(add|build|deprecate|feat|fix|perf|refactor|remove|revert|security)[(!:]"
+pr_name = "chore: release{% if version %} v{{ version }}{% endif %}"
+
+[changelog]
+header = """
+# Changelog
+
+"""
+body = """
+## [{{ version }}]{% if release_link %}({{ release_link }}){% endif %} - {{ timestamp | date(format="%Y-%m-%d") }}
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+{% for commit in commits %}
+- {% if commit.breaking %}**Breaking:** {% endif %}{{ commit.message | split(pat="\n") | first | upper_first | trim }}\
+  {% if commit.remote.pr_number %} in [#{{ commit.remote.pr_number }}]({{ remote.link }}/pull/{{ commit.remote.pr_number }})\
+  {% elif not commit.id is starting_with("0000000") %} in [`{{ commit.id | truncate(length=7, end="") }}`]({{ remote.link }}/commit/{{ commit.id }})\
+  {% endif %}
+{%- endfor %}
+{% endfor %}
+"""
+trim = true
+protect_breaking_commits = true
+sort_commits = "oldest"
+commit_preprocessors = [
+  # GitHub adds the number of the pull request, which the link already has.
+  { pattern = '\s*\(#[0-9]+\)', replace = "" },
+]
+commit_parsers = [
+  { field = "breaking", pattern = "true", group = "<!-- 0 -->💥 Breaking changes" },
+  { message = "^(add|feat)", group = "<!-- 1 -->🚀 Added" },
+  { message = "^deprecate", group = "<!-- 2 -->🚫 Deprecated" },
+  { message = "^remove", group = "<!-- 3 -->🗑️ Removed" },
+  { message = "^(fix|perf|revert)", group = "<!-- 4 -->🛠️ Fixed" },
+  { message = "^security", group = "<!-- 5 -->🔐 Security" },
+  { message = "^build", group = "<!-- 6 -->📦 Dependencies" },
+  { message = "^docs", group = "<!-- 7 -->📝 Documentation" },
+  { message = "^refactor", group = "<!-- 8 -->🗨️ Changed" },
+  # What release-plz says when only a dependency is new.
+  { message = "^chore: updated? ", group = "<!-- 6 -->📦 Dependencies" },
+  { message = "^(chore|ci|style|test)", skip = true },
+]

@@ -1,0 +1,66 @@
+name: Release
+
+# How a release is made:
+# 1. Each push to main opens or renews one pull request with the new version and changelog.
+# 2. Merging it publishes the crate on crates.io, and tags it, such as `v0.2.0`, with a GitHub release. If that stops
+#    half-way, run the job again: it goes on with what is missing.
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RELEASE_PLZ_VERSION: 0.5.0
+
+jobs:
+  tag:
+    name: Publish and tag a merged version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push tags and make releases
+      pull-requests: read # see whether the commit comes from the release pull request
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install cargo-binstall
+        uses: cargo-bins/cargo-binstall@7798e8ee46eeeed4ee36147331e6e758adb40222 # v1.31.0
+      - name: Install release-plz
+        run: cargo binstall --no-confirm "release-plz@$RELEASE_PLZ_VERSION"
+      - name: Publish, tag and release
+        env:
+          GIT_TOKEN: ${{ github.token }}
+          # Only the first version of a crate needs this. After it, crates.io can trust this workflow itself.
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: release-plz release --config .config/release-plz.toml
+
+  pull-request:
+    name: Renew the release pull request
+    needs: tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the release branch
+      pull-requests: write # open the pull request
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install cargo-binstall
+        uses: cargo-bins/cargo-binstall@7798e8ee46eeeed4ee36147331e6e758adb40222 # v1.31.0
+      - name: Install release-plz
+        run: cargo binstall --no-confirm "release-plz@$RELEASE_PLZ_VERSION"
+      - name: Open or renew the pull request
+        env:
+          GIT_TOKEN: ${{ github.token }}
+        run: release-plz release-pr --config .config/release-plz.toml
