@@ -15,17 +15,7 @@ use m68k_emu::{
 const PENDING: &[&str] = &[
     "ANDItoCCR",
     "ANDItoSR",
-    "ASL.b",
-    "ASL.l",
-    "ASL.w",
-    "ASR.b",
-    "ASR.l",
-    "ASR.w",
-    "BCHG",
-    "BCLR",
-    "BSET",
     "BSR",
-    "BTST",
     "Bcc",
     "CHK",
     "DBcc",
@@ -35,12 +25,6 @@ const PENDING: &[&str] = &[
     "EORItoSR",
     "JMP",
     "JSR",
-    "LSL.b",
-    "LSL.l",
-    "LSL.w",
-    "LSR.b",
-    "LSR.l",
-    "LSR.w",
     "MOVEfromSR",
     "MOVEfromUSP",
     "MOVEtoCCR",
@@ -51,18 +35,6 @@ const PENDING: &[&str] = &[
     "ORItoCCR",
     "ORItoSR",
     "RESET",
-    "ROL.b",
-    "ROL.l",
-    "ROL.w",
-    "ROR.b",
-    "ROR.l",
-    "ROR.w",
-    "ROXL.b",
-    "ROXL.l",
-    "ROXL.w",
-    "ROXR.b",
-    "ROXR.l",
-    "ROXR.w",
     "RTE",
     "RTR",
     "RTS",
@@ -153,6 +125,34 @@ fixture! {
     nbcd: "NBCD";
     scc: "Scc";
     tas: "TAS";
+    asl_b: "ASL.b";
+    asl_w: "ASL.w";
+    asl_l: "ASL.l";
+    asr_b: "ASR.b";
+    asr_w: "ASR.w";
+    asr_l: "ASR.l";
+    lsl_b: "LSL.b";
+    lsl_w: "LSL.w";
+    lsl_l: "LSL.l";
+    lsr_b: "LSR.b";
+    lsr_w: "LSR.w";
+    lsr_l: "LSR.l";
+    rol_b: "ROL.b";
+    rol_w: "ROL.w";
+    rol_l: "ROL.l";
+    ror_b: "ROR.b";
+    ror_w: "ROR.w";
+    ror_l: "ROR.l";
+    roxl_b: "ROXL.b";
+    roxl_w: "ROXL.w";
+    roxl_l: "ROXL.l";
+    roxr_b: "ROXR.b";
+    roxr_w: "ROXR.w";
+    roxr_l: "ROXR.l";
+    btst: "BTST";
+    bchg: "BCHG";
+    bclr: "BCLR";
+    bset: "BSET";
 }
 
 #[test]

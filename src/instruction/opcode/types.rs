@@ -394,7 +394,7 @@ pub struct ExgOpcode {
 
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
-pub struct ShiftRotateMemOpcode {
+pub struct ShiftRotateRegOpcode {
     #[bits(4)]
     _unused: u8,
     #[bits(3)]
@@ -413,7 +413,7 @@ pub struct ShiftRotateMemOpcode {
 
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
-pub struct ShiftRotateRegOpcode {
+pub struct ShiftRotateMemOpcode {
     #[bits(4)]
     _unused: u8,
     #[bits(3)]

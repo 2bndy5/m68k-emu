@@ -5,10 +5,14 @@ use crate::{M68kDebugger, OpCode};
 
 mod arithmetic;
 mod bcd;
+mod bits;
 mod logic;
+mod shift;
 mod transfer;
 
 use arithmetic::Alu;
+use bits::BitOperation;
+use shift::Shift;
 
 impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     pub(super) fn execute(&mut self, opcode: OpCode) -> Exec<()> {
@@ -60,6 +64,22 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
             OpCode::Nbcd(ea) => self.nbcd(ea),
             OpCode::Scc(opcode) => self.scc(opcode),
             OpCode::Tas(ea) => self.tas(ea),
+            OpCode::AsReg(opcode) => self.shift_register(Shift::Arithmetic, opcode),
+            OpCode::AsMem(opcode) => self.shift_memory(Shift::Arithmetic, opcode),
+            OpCode::LsReg(opcode) => self.shift_register(Shift::Logical, opcode),
+            OpCode::LsMem(opcode) => self.shift_memory(Shift::Logical, opcode),
+            OpCode::RoxReg(opcode) => self.shift_register(Shift::RotateExtended, opcode),
+            OpCode::RoxMem(opcode) => self.shift_memory(Shift::RotateExtended, opcode),
+            OpCode::RoReg(opcode) => self.shift_register(Shift::Rotate, opcode),
+            OpCode::RoMem(opcode) => self.shift_memory(Shift::Rotate, opcode),
+            OpCode::BtstStatic(opcode) => self.static_bit(BitOperation::Test, opcode),
+            OpCode::BtstDynamic(opcode) => self.dynamic_bit(BitOperation::Test, opcode),
+            OpCode::BchgStatic(opcode) => self.static_bit(BitOperation::Change, opcode),
+            OpCode::BchgDynamic(opcode) => self.dynamic_bit(BitOperation::Change, opcode),
+            OpCode::BclrStatic(opcode) => self.static_bit(BitOperation::Clear, opcode),
+            OpCode::BclrDynamic(opcode) => self.dynamic_bit(BitOperation::Clear, opcode),
+            OpCode::BsetStatic(opcode) => self.static_bit(BitOperation::Set, opcode),
+            OpCode::BsetDynamic(opcode) => self.dynamic_bit(BitOperation::Set, opcode),
             _ => self.reject_instruction(vector::ILLEGAL_INSTRUCTION),
         }
     }
