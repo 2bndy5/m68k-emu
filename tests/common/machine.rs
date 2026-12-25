@@ -129,9 +129,24 @@ impl M68kBus for Machine {
     }
 }
 
-/// A supervisor-mode CPU about to run `code` at `address`, with SSP = $8000.
+/// Where the handler of `vector` sits after [`install_handlers`].
+pub fn handler(vector: u32) -> u32 {
+    0x2000 + vector * 16
+}
+
+/// Points every vector at its own handler, which contains `RTE`.
+pub fn install_handlers(machine: &mut Machine) {
+    for vector in 0..256 {
+        machine.set_long(vector * 4, handler(vector));
+        machine.set_word(handler(vector), 0x4E73);
+    }
+}
+
+/// A supervisor-mode CPU about to run `code` at `address`, with SSP = $8000
+/// and all handlers installed.
 pub fn running_at(address: u32, code: &[u16]) -> M68k<Machine> {
     let mut machine = Machine::default();
+    install_handlers(&mut machine);
     for (address, word) in (address..).step_by(2).zip(code) {
         machine.set_word(address, *word);
     }

@@ -79,6 +79,9 @@ pub struct CpuState {
 /// The result of a part of an instruction, which a fault can cut short.
 type Exec<T> = Result<T, Fault>;
 
+/// Clocks of a step in which the CPU only waits.
+const WAIT_CLOCKS: u32 = 4;
+
 /// A failed access, which becomes a bus error or address error exception.
 #[derive(Debug, Clone, Copy)]
 struct Fault {
@@ -173,7 +176,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
 
     fn visible_registers(&self) -> Registers {
         Registers {
-            pc: self.next_fetch.wrapping_sub(self.queue_length()),
+            pc: self.next_instruction_address(),
             ..self.registers
         }
     }
@@ -182,17 +185,82 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
         self.registers.status.sys().supervisor_state()
     }
 
+    fn next_instruction_address(&self) -> u32 {
+        self.next_fetch.wrapping_sub(self.queue_length())
+    }
+
+    /// Resets the CPU, like its `RESET` pin. The next [`step`](Self::step)
+    /// loads the stack pointer and the PC.
+    pub fn reset(&mut self) {
+        self.run_state = RunState::Reset;
+    }
+
+    /// Runs until the clock reaches `clock`.
+    ///
+    /// The last step usually ends later than that. The next call takes the
+    /// difference into account, because [`CpuState::clock`] is the real time.
+    pub fn run_until(&mut self, clock: u64) {
+        while self.clock < clock {
+            self.step();
+        }
+    }
+
     /// Runs one instruction, or enters one exception.
     ///
-    /// Returns the number of clocks this took.
+    /// A stopped or halted CPU waits for 4 clocks. Returns the number of clocks
+    /// this took.
     pub fn step(&mut self) -> u32 {
         let start = self.clock;
-        self.run_instruction();
+        self.run_step();
         self.clock.wrapping_sub(start) as u32
+    }
+
+    fn run_step(&mut self) {
+        match self.run_state {
+            RunState::Reset => return self.enter_reset(),
+            RunState::Halted => return self.idle(WAIT_CLOCKS),
+            RunState::Running | RunState::Stopped => {}
+        }
+        if self.trace_pending {
+            self.trace_pending = false;
+            return self.leave_with_exception(exception::vector::TRACE);
+        }
+        if let Some(level) = self.accept_interrupt() {
+            let result = self.enter_interrupt(level);
+            return self.settle(result);
+        }
+        if self.run_state == RunState::Stopped {
+            if self.is_supervisor() {
+                return self.idle(WAIT_CLOCKS);
+            }
+            // WinUAE documents this for a STOP that clears S.
+            return self.leave_with_exception(exception::vector::PRIVILEGE_VIOLATION);
+        }
+        self.run_instruction();
+    }
+
+    /// Enters an exception that returns to the next instruction.
+    fn leave_with_exception(&mut self, vector: u8) {
+        let return_pc = self.next_instruction_address();
+        let result = self.enter_exception(vector, exception::LEAD_IDLE, return_pc);
+        self.settle(result);
+    }
+
+    /// The interrupt level to handle now, if there is one.
+    ///
+    /// Level 7 ignores the mask, but only when the level changes to 7.
+    fn accept_interrupt(&mut self) -> Option<u8> {
+        let level = self.sample_interrupt_level();
+        let is_new = level > self.interrupt_level;
+        self.interrupt_level = level;
+        let mask = self.registers.status.sys().interrupt_mask();
+        (level > mask || level == 7 && is_new).then_some(level)
     }
 
     fn run_instruction(&mut self) {
         let start = self.clock;
+        // Rejecting the instruction or a fault takes this back.
+        self.trace_pending = self.registers.status.sys().trace_mode();
         self.instruction_address = self.next_fetch.wrapping_sub(4);
         let Some(opcode) = decode_instruction(self.instruction, Model::M68000) else {
             let result = self.reject_instruction(exception::vector::ILLEGAL_INSTRUCTION);
@@ -213,6 +281,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     /// Enters the exception for a fault, if there was one.
     fn settle(&mut self, result: Exec<()>) {
         if let Err(fault) = result {
+            self.trace_pending = false;
             self.enter_fault(fault);
         }
     }

@@ -1,6 +1,9 @@
 //! The only code that uses the bus, the clock and the prefetch queue.
 
-use super::{Access, BusFault, Exec, Fault, FaultKind, FunctionCode, Lanes, M68k, M68kBus, Reply};
+use super::{
+    Access, Acknowledge, BusFault, Exec, Fault, FaultKind, FunctionCode, Lanes, M68k, M68kBus,
+    Reply,
+};
 use crate::{M68kDebugger, instruction::Size};
 
 const ADDRESS_MASK: u32 = 0x00FF_FFFF;
@@ -34,6 +37,18 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
             self.bus.idle(self.clock, clocks);
             self.advance(clocks);
         }
+    }
+
+    /// The interrupt level that devices request now, from 0 to 7.
+    pub(super) fn sample_interrupt_level(&mut self) -> u8 {
+        self.bus.interrupt_level(self.clock).min(7)
+    }
+
+    /// Tells the machine that an interrupt is accepted, and asks for its vector.
+    pub(super) fn acknowledge(&mut self, level: u8) -> Acknowledge {
+        let answer = self.bus.acknowledge_interrupt(level, self.clock);
+        self.advance(ACCESS_CLOCKS);
+        answer
     }
 
     /// Tells the machine to reset its devices.
