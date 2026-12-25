@@ -26,7 +26,7 @@ fn run_state(cpu: &M68k<Machine>) -> RunState {
 
 #[test]
 fn wait_states_extend_an_access() {
-    let mut cpu = running_at(0x1000, &[0x4E71, 0x4E71, 0x4E71]);
+    let mut cpu = running_at(0x1000, &[NOP; 3]);
     cpu.bus.wait = 3;
     assert_eq!(cpu.step(), 7);
     cpu.step();
@@ -44,7 +44,7 @@ fn illegal_opcode_uses_vector_4() {
 
 #[test]
 fn user_mode_uses_user_function_codes() {
-    let mut cpu = running_at(0x1000, &[0x4E71, 0x4E71, 0x4E71]);
+    let mut cpu = running_at(0x1000, &[NOP; 3]);
     set_sr(&mut cpu, 0);
     cpu.step();
     assert!(matches!(
@@ -60,7 +60,7 @@ fn user_mode_uses_user_function_codes() {
 fn modified_next_instruction_runs_from_prefetch() {
     // $1000: MOVE.W D0,(A0)   A0 = $1002, D0 = $7201 (MOVEQ #1,D1)
     // $1002: MOVEQ #2,D1      overwritten in RAM after it was prefetched
-    let mut cpu = running_at(0x1000, &[0x3080, 0x7202, 0x4E71]);
+    let mut cpu = running_at(0x1000, &[0x3080, 0x7202, NOP]);
     set_d(&mut cpu, 0, 0x7201);
     set_a(&mut cpu, 0, 0x1002);
     cpu.step();
@@ -84,7 +84,7 @@ fn addq_to_a7_uses_the_active_stack() {
 
 #[test]
 fn tas_write_can_be_dropped() {
-    let mut cpu = running_at(0x1000, &[0x4AD0, 0x4E71, 0x4E71]); // TAS (A0)
+    let mut cpu = running_at(0x1000, &[0x4AD0, NOP, NOP]); // TAS (A0)
     set_a(&mut cpu, 0, 0x3000);
     set_sr(&mut cpu, 0x271F);
     cpu.bus.drop_tas_write = true;
@@ -92,7 +92,7 @@ fn tas_write_can_be_dropped() {
     assert_eq!(cpu.bus.word(0x3000), 0);
     assert_eq!(sr(&cpu) & 0x1F, 0b10100, "Z comes from the value read");
 
-    let mut cpu = running_at(0x1000, &[0x4AD0, 0x4E71, 0x4E71]);
+    let mut cpu = running_at(0x1000, &[0x4AD0, NOP, NOP]);
     set_a(&mut cpu, 0, 0x3001);
     assert_eq!(cpu.step(), 14);
     assert_eq!(cpu.bus.word(0x3000), 0x0080);
@@ -102,7 +102,7 @@ fn tas_write_can_be_dropped() {
 fn divide_by_zero_uses_vector_5() {
     // DIVU D1,D0 and DIVS D1,D0
     for opcode in [0x80C1, 0x81C1] {
-        let mut cpu = running_at(0x1000, &[opcode, 0x4E71, 0x4E71]);
+        let mut cpu = running_at(0x1000, &[opcode, NOP, NOP]);
         set_d(&mut cpu, 0, 0x1234_5678);
         assert_eq!(cpu.step(), 38);
         assert_eq!(pc(&cpu), handler(5));
@@ -115,7 +115,7 @@ fn divide_by_zero_uses_vector_5() {
 fn expired_dbcc_also_fetches_from_the_target() {
     // DBF D0,$0F00 with D0 = 0. No fixture covers this. The manual gives 14
     // clocks and 3 reads.
-    let mut cpu = running_at(0x1000, &[0x51C8, 0xFEFE, 0x4E71, 0x4E71]);
+    let mut cpu = running_at(0x1000, &[0x51C8, 0xFEFE, NOP, NOP]);
     assert_eq!(cpu.step(), 14);
     assert_eq!(pc(&cpu), 0x1004);
     assert_eq!(d(&cpu, 0), 0xFFFF);
@@ -124,12 +124,11 @@ fn expired_dbcc_also_fetches_from_the_target() {
 
 #[test]
 fn reset_instruction_resets_devices() {
-    let mut cpu = running_at(0x1000, &[0x4E70, 0x4E71, 0x4E71]);
+    let mut cpu = running_at(0x1000, &[0x4E70, NOP, NOP]);
     assert_eq!(cpu.step(), 132);
     assert_eq!(cpu.bus.device_resets, 1);
 
-    set_sr(&mut cpu, 0);
-    let mut cpu = running_at(0x1000, &[0x4E70, 0x4E71, 0x4E71]);
+    let mut cpu = running_at(0x1000, &[0x4E70, NOP, NOP]);
     set_sr(&mut cpu, 0);
     cpu.step();
     assert_eq!(cpu.bus.device_resets, 0, "privileged");
@@ -373,15 +372,8 @@ fn fault_during_reset_halts() {
 fn odd_stack_during_address_error_halts() {
     let mut cpu = running_at(0x1000, &[0x3010, NOP, NOP]); // MOVE.W (A0),D0
     set_a(&mut cpu, 0, 0x3001);
-    let mut state: CpuState = cpu.state();
-    state.registers = m68k_emu::Registers::new(
-        [0; 8],
-        [0x3001; 7],
-        0,
-        0x8001,
-        state.registers.status(),
-        0x1000,
-    );
+    let mut state = cpu.state();
+    state.registers.set_ssp(0x8001);
     cpu.set_state(state);
     cpu.step();
     assert_eq!(run_state(&cpu), RunState::Halted);
@@ -438,10 +430,7 @@ impl M68kBus for OneWord {
         if self.read_only {
             return Err(BusFault);
         }
-        match access.lanes {
-            Lanes::Lower => self.word = self.word & 0xFF00 | data & 0x00FF,
-            _ => self.word = self.word & 0x00FF | data & 0xFF00,
-        }
+        self.word = access.lanes.merge(self.word, data);
         Ok(Wait(2))
     }
 }

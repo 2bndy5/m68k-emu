@@ -14,21 +14,19 @@ use kind::*;
 pub fn decode_instruction(instruction: u16, model: Model) -> Option<OpCode> {
     // The 68000 is the only chip so far. Later ones add opcodes per model.
     let Model::M68000 = model;
-    let op_code_kind = OpCodeKind::from_u8((instruction >> 12) as u8)?;
-
-    match op_code_kind {
+    match OpCodeKind::of(instruction) {
         BitOps => bit_ops::decode(instruction),
         MoveByte | MoveLong | MoveWord => move_::decode(instruction),
         Misc => misc::decode(instruction),
         AddSubQ => add_sub_q::decode(instruction),
-        Branch => branch::decode(instruction),
+        Branch => Some(branch::decode(instruction)),
         MoveQ => move_q::decode(instruction),
-        DivOr => div_or::decode(instruction),
-        Sub => sub::decode(instruction),
+        DivOr => and_or::decode_or(instruction),
+        Sub => add_sub::decode(instruction, OpCode::Sub, OpCode::Suba, OpCode::Subx),
         ALine => Some(OpCode::LineA),
         CmpEor => cmp_eor::decode(instruction),
-        MulAnd => mul_and::decode(instruction),
-        Add => add::decode(instruction),
+        MulAnd => and_or::decode_and(instruction),
+        Add => add_sub::decode(instruction, OpCode::Add, OpCode::Adda, OpCode::Addx),
         Shift => shift::decode(instruction),
         FLine => Some(OpCode::LineF),
     }

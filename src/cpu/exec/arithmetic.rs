@@ -1,8 +1,7 @@
 //! Binary arithmetic, and the shape it shares with the logic instructions.
 
-use super::transfer::sign_extend;
 use crate::{
-    ControlCodeRegister, M68kDebugger,
+    ConditionCodeRegister, M68kDebugger,
     cpu::{
         Exec, M68k, M68kBus,
         access::LongOrder,
@@ -32,7 +31,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
             let previous = self.registers.status.ccr();
             (
                 result,
-                ControlCodeRegister::for_logic(previous, result, &size),
+                ConditionCodeRegister::for_logic(previous, result, &size),
             )
         };
         let (result, ccr) = match operation {
@@ -41,12 +40,12 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
             Alu::Eor => logic(destination ^ source),
             Alu::Add => {
                 let result = destination.wrapping_add(source);
-                let ccr = ControlCodeRegister::for_add(destination, source, result, &size);
+                let ccr = ConditionCodeRegister::for_add(destination, source, result, &size);
                 (result, ccr)
             }
             Alu::Sub => {
                 let result = destination.wrapping_sub(source);
-                let ccr = ControlCodeRegister::for_sub(destination, source, result, &size);
+                let ccr = ConditionCodeRegister::for_sub(destination, source, result, &size);
                 (result, ccr)
             }
         };
@@ -58,7 +57,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     fn compare(&mut self, destination: u32, source: u32, size: Size) {
         let result = destination.wrapping_sub(source);
         let previous = self.registers.status.ccr();
-        let ccr = ControlCodeRegister::for_compare(previous, destination, source, result, &size);
+        let ccr = ConditionCodeRegister::for_compare(previous, destination, source, result, &size);
         self.set_ccr(ccr);
     }
 
@@ -138,7 +137,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     /// `ADDA` and `SUBA`.
     pub(super) fn alu_address(&mut self, operation: Alu, opcode: AddaSubaCmpaOpcode) -> Exec<()> {
         let size = opcode.size();
-        let source = sign_extend(self.read_source(opcode.ea(), size)?, size);
+        let source = size.sign_extend(self.read_source(opcode.ea(), size)?);
         let idle = match size {
             Size::Long => long_source_idle(opcode.ea()),
             _ => 4,
@@ -178,7 +177,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
 
     pub(super) fn cmpa(&mut self, opcode: AddaSubaCmpaOpcode) -> Exec<()> {
         let size = opcode.size();
-        let source = sign_extend(self.read_source(opcode.ea(), size)?, size);
+        let source = size.sign_extend(self.read_source(opcode.ea(), size)?);
         self.compare(self.address_register(opcode.addr_reg()), source, Size::Long);
         self.prefetch()?;
         self.idle(2);
@@ -243,7 +242,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
         };
         let sign = size.sign_bit_mask();
         self.set_ccr(
-            ControlCodeRegister::new()
+            ConditionCodeRegister::new()
                 .with_extend(carry)
                 .with_negate(result & sign != 0)
                 .with_zero(previous.zero() && size.mask_value(result) == 0)
@@ -337,7 +336,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
             Size::Long => Size::Word,
             _ => Size::Byte,
         };
-        let value = sign_extend(self.data_register(opcode.reg()), from);
+        let value = from.sign_extend(self.data_register(opcode.reg()));
         self.set_data_register(opcode.reg(), value, size);
         self.set_logic_flags(value, size);
         self.prefetch()

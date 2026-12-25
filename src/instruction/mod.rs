@@ -3,7 +3,9 @@ mod constants;
 pub mod decode;
 
 mod operands;
-pub use operands::{BriefExtensionWord, FullExtensionWord, OuterDisplacementSize, ScaleFactor};
+pub use operands::{
+    BriefExtensionWord, FullExtensionWord, MemoryAction, OuterDisplacementSize, ScaleFactor,
+};
 
 mod effective_address;
 pub use effective_address::{AddressMode, EffectiveAddress};

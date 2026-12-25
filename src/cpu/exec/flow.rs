@@ -1,6 +1,5 @@
 //! Branches, calls and returns.
 
-use super::transfer::sign_extend;
 use crate::{
     M68kDebugger, StatusRegister,
     cpu::{
@@ -18,8 +17,8 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     /// although later chips use it for a long displacement.
     fn branch_target(&self, opcode: BranchOpcode) -> (u32, bool) {
         let (displacement, is_word) = match opcode.displacement() {
-            0 => (sign_extend(self.queued.into(), Size::Word), true),
-            byte => (sign_extend(byte.into(), Size::Byte), false),
+            0 => (Size::Word.sign_extend(self.queued.into()), true),
+            byte => (Size::Byte.sign_extend(byte.into()), false),
         };
         (self.following_address().wrapping_add(displacement), is_word)
     }
@@ -58,7 +57,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
             return self.prefetch();
         }
         let extension_address = self.following_address();
-        let displacement = sign_extend(self.queued.into(), Size::Word);
+        let displacement = Size::Word.sign_extend(self.queued.into());
         self.idle(2);
         self.start_jump(extension_address.wrapping_add(displacement))
             .map_err(|fault| fault.with_pc_offset(2))?;

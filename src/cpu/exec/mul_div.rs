@@ -3,7 +3,7 @@
 //! The chip works bit by bit, so the time depends on the operands.
 
 use crate::{
-    ControlCodeRegister, M68kDebugger,
+    ConditionCodeRegister, M68kDebugger,
     cpu::{ExceptionVector, Exec, M68k, M68kBus},
     instruction::{DivMulEaOpcode, LeaChkOpcode, Size},
 };
@@ -84,7 +84,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     fn divide_overflow(&mut self) -> Exec<()> {
         let extend = self.registers.status.ccr().extend();
         self.set_ccr(
-            ControlCodeRegister::new()
+            ConditionCodeRegister::new()
                 .with_extend(extend)
                 .with_negate(true)
                 .with_overflow(true),
@@ -107,7 +107,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
         let value = self.data_register(opcode.reg()) as i16;
         let extend = self.registers.status.ccr().extend();
         self.set_ccr(
-            ControlCodeRegister::new()
+            ConditionCodeRegister::new()
                 .with_extend(extend)
                 .with_negate(value < 0)
                 .with_zero(value == 0),

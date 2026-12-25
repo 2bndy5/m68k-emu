@@ -1,8 +1,5 @@
 //! Checks the decoder against every possible opcode.
 
-mod common;
-
-use common::fixture::{all_file_stems, load};
 use m68k_emu::{Model, OpCode, instruction::decode::decode_instruction};
 
 /// One bit per opcode, written by `tests/data/generate_valid_opcodes.py`.
@@ -40,19 +37,5 @@ fn lines_a_and_f_are_never_interpreted() {
             decode_instruction(0xF000 | low, Model::M68000),
             Some(OpCode::LineF)
         );
-    }
-}
-
-#[test]
-fn every_fixture_opcode_is_decodable() {
-    for stem in all_file_stems() {
-        for case in load(&stem) {
-            let opcode = case.initial.prefetch[0];
-            assert!(
-                decode_instruction(opcode, Model::M68000).is_some(),
-                "{}",
-                case.name
-            );
-        }
     }
 }

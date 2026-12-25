@@ -1,7 +1,7 @@
 //! Instructions that move data without calculating.
 
 use crate::{
-    ControlCodeRegister, M68kDebugger,
+    ConditionCodeRegister, M68kDebugger,
     cpu::{
         Exec, M68k, M68kBus,
         access::LongOrder,
@@ -16,11 +16,11 @@ use crate::{
 impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     /// Sets N and Z from a result, clears V and C, and keeps X.
     pub(super) fn set_logic_flags(&mut self, result: u32, size: Size) {
-        let ccr = ControlCodeRegister::for_logic(self.registers.status.ccr(), result, &size);
+        let ccr = ConditionCodeRegister::for_logic(self.registers.status.ccr(), result, &size);
         self.set_ccr(ccr);
     }
 
-    pub(super) fn set_ccr(&mut self, ccr: ControlCodeRegister) {
+    pub(super) fn set_ccr(&mut self, ccr: ConditionCodeRegister) {
         self.registers.status = self.registers.status.with_ccr(ccr);
     }
 
@@ -93,7 +93,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
         destination: AddressMode,
         is_memory_source: bool,
         value: u32,
-        old_ccr: ControlCodeRegister,
+        old_ccr: ConditionCodeRegister,
     ) {
         let is_indirect = !has_extension(destination);
         match destination {
@@ -116,7 +116,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
 
     pub(super) fn movea(&mut self, opcode: MoveAOpcode) -> Exec<()> {
         let value = self.read_source(opcode.ea(), opcode.size())?;
-        self.set_address_register(opcode.addr_reg(), sign_extend(value, opcode.size()));
+        self.set_address_register(opcode.addr_reg(), opcode.size().sign_extend(value));
         self.prefetch()
     }
 
@@ -208,7 +208,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
         let mut address = self.address_and_extension(mode)?;
         for index in selected(mask) {
             let value = self.read(address, size, space)?;
-            self.set_any_register(index, sign_extend(value, size));
+            self.set_any_register(index, size.sign_extend(value));
             address = address.wrapping_add(size.as_bytes());
         }
         // The chip reads one word too many.
@@ -285,9 +285,9 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     }
 
     pub(super) fn link(&mut self, opcode: AddressOpCode) -> Exec<()> {
-        let displacement = sign_extend(self.next_word()?.into(), Size::Word);
+        let displacement = Size::Word.sign_extend(self.next_word()?.into());
         // LINK A7 stores the stack pointer from before the decrement. Only the
-        // 68040 stores the decremented one, although Musashi always does.
+        // 68040 stores the decremented one.
         let value = self.address_register(opcode.reg());
         let stack = self.predecrement(7, Size::Long);
         self.write_data(stack, value, Size::Long, LongOrder::HighFirst)?;
@@ -310,12 +310,4 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
 /// The numbers of the bits that are set, from low to high.
 fn selected(mask: u16) -> impl Iterator<Item = u8> {
     (0..16).filter(move |index| mask >> index & 1 != 0)
-}
-
-pub(super) fn sign_extend(value: u32, size: Size) -> u32 {
-    match size {
-        Size::Byte => value as i8 as u32,
-        Size::Word => value as i16 as u32,
-        Size::Long => value,
-    }
 }

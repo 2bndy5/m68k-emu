@@ -1,7 +1,7 @@
 //! Shifts and rotates.
 
 use crate::{
-    ControlCodeRegister, M68kDebugger,
+    ConditionCodeRegister, M68kDebugger,
     cpu::{Exec, M68k, M68kBus},
     instruction::{RotateDirection, RotateMode, ShiftRotateMemOpcode, ShiftRotateRegOpcode, Size},
 };
@@ -60,8 +60,8 @@ fn shift(
     value: u32,
     count: u32,
     size: Size,
-    previous: ControlCodeRegister,
-) -> (u32, ControlCodeRegister) {
+    previous: ConditionCodeRegister,
+) -> (u32, ConditionCodeRegister) {
     let sign = size.sign_bit_mask();
     let mut value = size.mask_value(value);
     let mut extend = previous.extend();
@@ -88,7 +88,7 @@ fn shift(
         }
         overflow |= kind == Shift::Arithmetic && (old ^ value) & sign != 0;
     }
-    let ccr = ControlCodeRegister::for_logic(previous, value, &size)
+    let ccr = ConditionCodeRegister::for_logic(previous, value, &size)
         .with_extend(extend)
         .with_overflow(overflow)
         .with_carry(carry);

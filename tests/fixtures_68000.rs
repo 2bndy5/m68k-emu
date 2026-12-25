@@ -8,9 +8,6 @@ use common::{
 };
 use m68k_emu::{CpuState, M68k, Registers, RunState, StatusRegister};
 
-/// Cases that are allowed to differ, as (case name, reason).
-const KNOWN_MISMATCHES: &[(&str, &str)] = &[];
-
 macro_rules! fixture {
     ($($name:ident: $stem:literal;)*) => {
         const TESTED: &[&str] = &[$($stem),*];
@@ -157,17 +154,12 @@ fn every_file_is_tested() {
 
 fn run_file(stem: &str) {
     let cases = load(stem);
+    assert_eq!(cases.len(), 2_500, "{stem}");
     let mut failures = Vec::new();
     for case in &cases {
         let differences = run_case(case);
-        let is_known = KNOWN_MISMATCHES.iter().any(|(name, _)| *name == case.name);
-        if differences.is_empty() == is_known {
-            let differences = if is_known {
-                "listed in KNOWN_MISMATCHES, but it matches".to_owned()
-            } else {
-                differences.join("\n    ")
-            };
-            failures.push(format!("{}\n    {differences}", case.name));
+        if !differences.is_empty() {
+            failures.push(format!("{}\n    {}", case.name, differences.join("\n    ")));
         }
     }
     assert!(

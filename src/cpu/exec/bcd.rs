@@ -5,7 +5,7 @@
 
 use super::arithmetic::Alu;
 use crate::{
-    ControlCodeRegister, M68kDebugger,
+    ConditionCodeRegister, M68kDebugger,
     cpu::{Exec, M68k, M68kBus, access::LongOrder},
     instruction::{AbcdSbcdOpcode, ArithmeticExtendMode, EffectiveAddress, Size},
 };
@@ -57,7 +57,7 @@ fn correction(carries: u16) -> u16 {
     carries - (carries >> 2)
 }
 
-fn add(previous: ControlCodeRegister, old: u8, source: u8) -> (u8, ControlCodeRegister) {
+fn add(previous: ConditionCodeRegister, old: u8, source: u8) -> (u8, ConditionCodeRegister) {
     let (old, source) = (u16::from(old), u16::from(source));
     let sum = old + source + u16::from(previous.extend());
     let binary_carries = (old & source | !sum & (old | source)) & DIGIT_CARRIES;
@@ -67,11 +67,11 @@ fn add(previous: ControlCodeRegister, old: u8, source: u8) -> (u8, ControlCodeRe
     let carry = (binary_carries | sum & !result) & 0x80 != 0;
     let overflow = !sum & result & 0x80 != 0;
     let result = result as u8;
-    let ccr = ControlCodeRegister::for_nbcd(previous, result, carry, overflow);
+    let ccr = ConditionCodeRegister::for_nbcd(previous, result, carry, overflow);
     (result, ccr)
 }
 
-fn subtract(previous: ControlCodeRegister, old: u8, source: u8) -> (u8, ControlCodeRegister) {
+fn subtract(previous: ConditionCodeRegister, old: u8, source: u8) -> (u8, ConditionCodeRegister) {
     let (old, source) = (u16::from(old), u16::from(source));
     let difference = old
         .wrapping_sub(source)
@@ -81,6 +81,6 @@ fn subtract(previous: ControlCodeRegister, old: u8, source: u8) -> (u8, ControlC
     let borrow = (borrows | !difference & result) & 0x80 != 0;
     let overflow = difference & !result & 0x80 != 0;
     let result = result as u8;
-    let ccr = ControlCodeRegister::for_nbcd(previous, result, borrow, overflow);
+    let ccr = ConditionCodeRegister::for_nbcd(previous, result, borrow, overflow);
     (result, ccr)
 }

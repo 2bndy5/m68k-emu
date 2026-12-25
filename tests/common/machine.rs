@@ -70,17 +70,8 @@ impl Machine {
     }
 
     fn store(&mut self, access: Access, data: u16) {
-        let mask = lane_mask(access.lanes);
         let old = self.word(access.address);
-        self.set_word(access.address, old & !mask | data & mask);
-    }
-}
-
-fn lane_mask(lanes: Lanes) -> u16 {
-    match lanes {
-        Lanes::Word => 0xFFFF,
-        Lanes::Upper => 0xFF00,
-        Lanes::Lower => 0x00FF,
+        self.set_word(access.address, access.lanes.merge(old, data));
     }
 }
 
@@ -202,10 +193,6 @@ pub fn set_sr(cpu: &mut M68k<Machine>, value: u16) {
 
 pub fn d(cpu: &M68k<Machine>, index: usize) -> u32 {
     cpu.state().registers.data(index).unwrap()
-}
-
-pub fn a(cpu: &M68k<Machine>, index: usize) -> u32 {
-    cpu.state().registers.addr(index).unwrap()
 }
 
 pub fn pc<D: M68kDebugger>(cpu: &M68k<Machine, D>) -> u32 {

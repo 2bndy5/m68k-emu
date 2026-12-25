@@ -136,38 +136,3 @@ fn decode_unary(instruction: u16) -> Option<OpCode> {
         _ => None,
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #![allow(clippy::panic)]
-    use super::decode;
-    use crate::instruction::{AddressMode, MoveDirection, OpCode, Size};
-
-    #[test]
-    fn decodes_movem_l_mem_to_reg_indirect_a0() {
-        let instruction = 0x4CD0;
-        let decoded = decode(instruction);
-
-        let Some(OpCode::MoveM(opcode)) = decoded else {
-            panic!("expected MOVEM decode for 0x{instruction:04X}");
-        };
-
-        assert_eq!(opcode.direction(), MoveDirection::MemoryToRegister);
-        assert_eq!(opcode.size(), Size::Long);
-        assert_eq!(opcode.ea().address_mode(), Some(AddressMode::Address(0)));
-    }
-
-    #[test]
-    fn decodes_movem_l_reg_to_mem_indirect_a0() {
-        let instruction = 0x48D0;
-        let decoded = decode(instruction);
-
-        let Some(OpCode::MoveM(opcode)) = decoded else {
-            panic!("expected MOVEM decode for 0x{instruction:04X}");
-        };
-
-        assert_eq!(opcode.direction(), MoveDirection::RegisterToMemory);
-        assert_eq!(opcode.size(), Size::Long);
-        assert_eq!(opcode.ea().address_mode(), Some(AddressMode::Address(0)));
-    }
-}

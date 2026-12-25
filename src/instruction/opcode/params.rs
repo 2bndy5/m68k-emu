@@ -38,30 +38,30 @@ pub enum OpCodeKind {
 }
 
 impl OpCodeKind {
-    /// Converts from the 4 bits in an instruction.
-    pub fn from_u8(value: u8) -> Option<Self> {
-        match value {
-            0x0 => Some(Self::BitOps),
-            0x1 => Some(Self::MoveByte),
-            0x2 => Some(Self::MoveLong),
-            0x3 => Some(Self::MoveWord),
-            0x4 => Some(Self::Misc),
-            0x5 => Some(Self::AddSubQ),
-            0x6 => Some(Self::Branch),
-            0x7 => Some(Self::MoveQ),
-            0x8 => Some(Self::DivOr),
-            0x9 => Some(Self::Sub),
-            0xA => Some(Self::ALine),
-            0xB => Some(Self::CmpEor),
-            0xC => Some(Self::MulAnd),
-            0xD => Some(Self::Add),
-            0xE => Some(Self::Shift),
-            0xF => Some(Self::FLine),
-            _ => None,
+    /// The group of an instruction.
+    pub const fn of(instruction: u16) -> Self {
+        match instruction >> 12 {
+            0x0 => Self::BitOps,
+            0x1 => Self::MoveByte,
+            0x2 => Self::MoveLong,
+            0x3 => Self::MoveWord,
+            0x4 => Self::Misc,
+            0x5 => Self::AddSubQ,
+            0x6 => Self::Branch,
+            0x7 => Self::MoveQ,
+            0x8 => Self::DivOr,
+            0x9 => Self::Sub,
+            0xA => Self::ALine,
+            0xB => Self::CmpEor,
+            0xC => Self::MulAnd,
+            0xD => Self::Add,
+            0xE => Self::Shift,
+            _ => Self::FLine,
         }
     }
 }
 
+/// The second word of the table instructions `TBLU` and `TBLS` of the CPU32.
 #[bitfield(u16, order = Msb)]
 #[derive(PartialEq, Eq)]
 pub struct InterpolateParam {
@@ -72,9 +72,9 @@ pub struct InterpolateParam {
     rounding_disabled: bool,
     #[bits(2)]
     _fixed_bits: u8,
-    #[bits(1, from = Size::about_operand, into = Size::operand_bits)]
+    #[bits(2, from = Size::about_operand, into = Size::operand_bits)]
     size: Size,
-    #[bits(4)]
+    #[bits(3)]
     _unused: u8,
     #[bits(3)]
     data_reg: u8,
@@ -105,7 +105,7 @@ impl Size {
         }
     }
 
-    /// Convert from binary digit used in instruction.
+    /// Converts from the size field that most instructions have.
     pub const fn about_operand(value: u8) -> Self {
         match value & 0b11 {
             0b01 => Self::Word,
@@ -114,7 +114,7 @@ impl Size {
         }
     }
 
-    /// Convert to binary digit used in instruction.
+    /// Converts to the size field that most instructions have.
     pub const fn operand_bits(self) -> u8 {
         match self {
             Self::Byte => 0b00,
@@ -123,7 +123,7 @@ impl Size {
         }
     }
 
-    /// Convert from binary digit used in instruction.
+    /// Converts from the size field of `MOVE`, `MOVEA` and `CHK`.
     pub const fn about_operation(value: u8) -> Self {
         match value & 0b11 {
             0b11 => Self::Word,
@@ -132,7 +132,7 @@ impl Size {
         }
     }
 
-    /// Convert to binary digit used in instruction.
+    /// Converts to the size field of `MOVE`, `MOVEA` and `CHK`.
     pub const fn operation_bits(self) -> u8 {
         match self {
             Self::Byte => 0b00,
@@ -176,14 +176,21 @@ impl Size {
     /// Merges `new_value` into `original` for this operand size,
     /// preserving the upper bits of `original` that are outside the size.
     pub fn merge_value(&self, original: u32, new_value: u32) -> u32 {
+        original & !self.mask() | new_value & self.mask()
+    }
+
+    /// Extends the sign of a value of this size to 32 bits.
+    pub const fn sign_extend(self, value: u32) -> u32 {
         match self {
-            Size::Byte => (original & !0xFF) | (new_value & 0xFF),
-            Size::Word => (original & !0xFFFF) | (new_value & 0xFFFF),
-            Size::Long => new_value,
+            Size::Byte => value as i8 as u32,
+            Size::Word => value as i16 as u32,
+            Size::Long => value,
         }
     }
 
-    /// Used for predecrement/post-increment address calculations.
+    /// How far a predecrement or postincrement moves an address register.
+    ///
+    /// The stack pointer stays even, so a byte moves it by 2.
     pub fn address_offset(&self, register: u8) -> u32 {
         if register == 7 && matches!(self, Size::Byte) {
             2
@@ -401,7 +408,7 @@ impl Condition {
     }
 }
 
-/// The operands of `ADDX`, `SUBX`, `ABCD` and `SBCD`, or the kind of an index register.
+/// The operands of `ADDX`, `SUBX`, `ABCD` and `SBCD`.
 #[derive(Debug, PartialEq, Eq)]
 pub enum ArithmeticExtendMode {
     /// Data registers.

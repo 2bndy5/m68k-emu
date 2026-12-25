@@ -3,35 +3,10 @@
 #
 # This also prints the elapsed time the command took to execute.
 export def --wrapped run-cmd [...cmd: string] {
-    let app = if (
-        ($cmd | first) == "cargo"
-        or ($cmd | first) == "yarn"
-    ) {
-        ($cmd | first 2) | str join ' '
-    } else if (($cmd | first) == "uv") {
-        mut sub_cmd = $cmd.1
-        if ($sub_cmd == "run") {
-            mut index = 2
-            mut skip_val = false
-            for arg in ($cmd | skip 2) {
-                if ($arg | str starts-with "-") {
-                    $skip_val = true
-                } else if $skip_val {
-                    $skip_val = false
-                } else {
-                    break
-                }
-                $index = $index + 1
-            }
-            if (($cmd | get $index) == "cargo") {
-                $sub_cmd = $cmd | skip $index | first 2 | str join ' '
-            }
-            $sub_cmd
-        } else {
-            ($cmd | first 2) | str join ' '
-        }
+    let app = if (($cmd | first) == "cargo") {
+        $cmd | first 2 | str join ' '
     } else {
-        ($cmd | first)
+        $cmd | first
     }
     print $"(ansi blue)\nRunning(ansi reset) ($cmd | str join ' ')"
     # spell-checker: disable-next-line
@@ -44,7 +19,6 @@ export def "nur test" [
     --clean (-c) = false, # Clean before testing
     --no-features (-n) = false, # Do not include features when testing
 ] {
-    # run-cmd uv sync --group test
     if $clean {
         run-cmd cargo llvm-cov clean
     }
@@ -70,23 +44,11 @@ export def "nur test html" [
     --open (-o), # Open the built report in your browser.
 ] {
     nur test --clean $clean --no-features $no_features
-    mut cmd = [
-        cargo
-        llvm-cov
-    ]
-    mut args = [
-        report
-        --html
-        --color
-        always
-    ]
-    if (not $no_features) {
-        $cmd = $cmd | append "--all-features"
-    }
+    mut cmd = [cargo llvm-cov report --html --color always]
     if $open {
-        $args = $args | append "--open"
+        $cmd = $cmd | append "--open"
     }
-    run-cmd ...$cmd ...$args
+    run-cmd ...$cmd
 }
 
 # Generate lcov.info
@@ -98,22 +60,7 @@ export def "nur test lcov" [
     --no-features (-n), # Do not include features when testing
 ] {
     nur test --clean $clean --no-features $no_features
-    mut cmd = [
-        cargo
-        llvm-cov
-    ]
-    let args = [
-         report
-         --lcov
-         --output-path
-         lcov.info
-         --color
-         always
-     ]
-     if (not $no_features) {
-         $cmd = $cmd | append "--all-features"
-     }
-    run-cmd ...$cmd ...$args
+    run-cmd cargo llvm-cov report --lcov --output-path lcov.info --color always
 }
 
 # Run clippy and rustfmt
@@ -151,15 +98,4 @@ export def "nur docs" [
         $cmd = $cmd | append "--open"
     }
     run-cmd ...$cmd
-}
-
-export def "nur pre-commit" [
-    --all (-a), # Run pre-commit hooks on all files, not just staged files.
-    --upgrade (-U), # Upgrade pre-commit hooks to the latest version.
-] {
-    if $upgrade {
-        run-cmd uvx pre-commit autoupdate
-    }
-    let args = if $all { ["--all-files"] } else { [] }
-    run-cmd uvx pre-commit run ...$args
 }

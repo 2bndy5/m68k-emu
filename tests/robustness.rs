@@ -1,7 +1,7 @@
 //! Whatever the guest does, the host must not panic.
 
 use m68k_emu::{
-    Access, Acknowledge, BusFault, CpuState, Lanes, M68k, M68kBus, Registers, Reply, RunState,
+    Access, Acknowledge, BusFault, CpuState, M68k, M68kBus, Registers, Reply, RunState,
     StatusRegister, Wait,
 };
 
@@ -58,11 +58,7 @@ impl M68kBus for Chaos {
 
     fn write(&mut self, access: Access, data: u16) -> Result<Wait, BusFault> {
         let word = self.word(access)?;
-        *word = match access.lanes {
-            Lanes::Word => data,
-            Lanes::Upper => *word & 0x00FF | data & 0xFF00,
-            Lanes::Lower => *word & 0xFF00 | data & 0x00FF,
-        };
+        *word = access.lanes.merge(*word, data);
         Ok(Wait(self.wait()))
     }
 

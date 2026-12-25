@@ -93,6 +93,20 @@ pub enum Lanes {
     Lower,
 }
 
+impl Lanes {
+    /// Puts the bytes of `new` that take part in the access into `old`.
+    ///
+    /// A machine with memory of words can use this in [`M68kBus::write`].
+    pub const fn merge(self, old: u16, new: u16) -> u16 {
+        let mask = match self {
+            Self::Word => 0xFFFF,
+            Self::Upper => 0xFF00,
+            Self::Lower => 0x00FF,
+        };
+        old & !mask | new & mask
+    }
+}
+
 /// The byte that a word on the bus holds in the given lane.
 pub(super) fn byte_from_lane(data: u16, lanes: Lanes) -> u8 {
     match lanes {

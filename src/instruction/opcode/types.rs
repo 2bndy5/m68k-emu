@@ -171,26 +171,6 @@ pub struct AddressOpCode {
     pub reg: u8,
 }
 
-/// `MOVE SR,<ea>`.
-#[bitfield(u16, order = Msb)]
-#[derive(PartialEq, Eq)]
-pub struct MoveSrEaOpcode {
-    #[bits(10)]
-    pub op_prefix: u16,
-    #[bits(6)]
-    pub ea: EffectiveAddress,
-}
-
-/// `MOVE <ea>,SR`.
-#[bitfield(u16, order = Msb)]
-#[derive(PartialEq, Eq)]
-pub struct MoveEaSrOpcode {
-    #[bits(10)]
-    pub op_prefix: u16,
-    #[bits(6)]
-    pub ea: EffectiveAddress,
-}
-
 /// The low byte of an instruction with one operand and a size.
 #[bitfield(u8, order = Msb)]
 #[derive(PartialEq, Eq)]
@@ -212,16 +192,6 @@ pub struct ExtOpcode {
     _unused_mode: u8,
     #[bits(3)]
     pub reg: u8,
-}
-
-/// The low byte of `TRAP`.
-#[bitfield(u8, order = Msb)]
-#[derive(PartialEq, Eq)]
-pub struct TrapOpcode {
-    #[bits(4)]
-    _unused: u8,
-    #[bits(4)]
-    pub vector: u8,
 }
 
 /// `MOVEQ`.
@@ -291,20 +261,6 @@ pub struct BranchOpcode {
     pub condition: Condition,
     #[bits(8)]
     pub displacement: u8,
-}
-
-/// `MOVEQ`, with all bits as fields.
-#[bitfield(u16, order = Msb)]
-#[derive(PartialEq, Eq)]
-pub struct MoveqOpcode {
-    #[bits(4)]
-    _unused: u8,
-    #[bits(3)]
-    pub data_reg: u8,
-    #[bits(1)]
-    pub op_fixed: u8,
-    #[bits(8)]
-    pub immediate: u8,
 }
 
 /// `DIVU`, `DIVS`, `MULU` and `MULS`.

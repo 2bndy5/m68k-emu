@@ -1,11 +1,10 @@
-use super::opcode::{ArithmeticExtendMode, Size};
+use super::opcode::Size;
 use bitfield_struct::bitfield;
 
-/// This word sometimes accompanies an instruction to describe its operands.
+/// The extension word of the addressing modes with an index register.
 #[bitfield(u16, order = Msb)]
 pub struct BriefExtensionWord {
-    #[bits(1, from = ArithmeticExtendMode::from_flag, into = ArithmeticExtendMode::as_flag)]
-    pub mode: ArithmeticExtendMode,
+    pub is_addr_reg: bool,
     #[bits(3)]
     pub reg: u8,
     #[bits(1, from = Size::from_flag, into = Size::as_flag)]
@@ -17,55 +16,16 @@ pub struct BriefExtensionWord {
 }
 
 impl BriefExtensionWord {
-    /// Signed 8-bit displacement from a brief extension word.
-    pub fn displacement_u32(&self) -> u32 {
-        self.displacement() as i8 as u32
-    }
-
-    /// Applies word/long index sizing to a raw index register value.
-    pub fn index_value_from_register(&self, register_value: u32) -> u32 {
-        match self.size() {
-            Size::Word => (register_value as i16) as u32,
-            Size::Long | Size::Byte => register_value,
-        }
-    }
-
-    /// Resolves the effective index value by selecting Dn/An according to `mode`.
-    pub fn index_value_with<F>(
-        &self,
-        data_registers: &[u32; 8],
-        mut read_address_register: F,
-    ) -> u32
-    where
-        F: FnMut(usize) -> u32,
-    {
-        let register_index = self.reg() as usize;
-        let register_value = match self.mode() {
-            ArithmeticExtendMode::DataRegister => data_registers[register_index],
-            ArithmeticExtendMode::PreDecrementAddressRegister => {
-                read_address_register(register_index)
-            }
-        };
-
-        self.index_value_from_register(register_value)
-    }
-
-    /// Combines `base + index + displacement` using this extension word.
-    pub fn indexed_address_with<F>(
-        &self,
-        base: u32,
-        data_registers: &[u32; 8],
-        read_address_register: F,
-    ) -> u32
-    where
-        F: FnMut(usize) -> u32,
-    {
-        base.wrapping_add(self.index_value_with(data_registers, read_address_register))
-            .wrapping_add(self.displacement_u32())
+    /// Adds the index and the displacement to `base`.
+    ///
+    /// `register` is the value of the index register.
+    pub fn indexed_address(&self, base: u32, register: u32) -> u32 {
+        base.wrapping_add(self.size().sign_extend(register))
+            .wrapping_add(Size::Byte.sign_extend(self.displacement().into()))
     }
 }
 
-/// For M68020
+/// The longer form of this word, which the 68020 introduced.
 #[bitfield(u16, order = Msb)]
 pub struct FullExtensionWord {
     pub is_addr_reg: bool,
@@ -74,16 +34,16 @@ pub struct FullExtensionWord {
     #[bits(1, from = Size::from_flag, into = Size::as_flag)]
     pub size: Size,
     #[bits(2, from = ScaleFactor::from_u8, into = ScaleFactor::as_u8)]
-    scale: ScaleFactor,
+    pub scale: ScaleFactor,
     _unused: bool,
     pub base_reg_suppress: bool,
     index_suppress: bool,
     #[bits(2)]
     pub base_displacement_size: u8,
     _unused1: bool,
-    index_indirect_selection: bool,
-    #[bits(2, from = OuterDisplacementSize::from_u8, into = OuterDisplacementSize::as_u8)]
-    outer_displacement_size: OuterDisplacementSize,
+    /// Only means something together with `index_suppress`.
+    #[bits(3)]
+    index_indirect_selection: u8,
 }
 
 /// The scale factor for index registers in a full extension word.
@@ -110,7 +70,7 @@ impl ScaleFactor {
     }
 }
 
-/// The size of an optional outer displacement in a full extension word.
+/// The size of the displacement that is added after the extra memory access.
 #[derive(Debug, PartialEq, Eq)]
 pub enum OuterDisplacementSize {
     /// There is none.
@@ -121,56 +81,80 @@ pub enum OuterDisplacementSize {
     Long,
 }
 
-impl OuterDisplacementSize {
-    /// Convert from the binary representation used in the opcode.
-    pub const fn from_u8(value: u8) -> Self {
-        match value {
-            2 => Self::Word,
-            3 => Self::Long,
-            _ => Self::Null,
-        }
-    }
-
-    /// Convert into the binary representation used in the opcode.
-    pub const fn as_u8(self) -> u8 {
-        match self {
-            Self::Null => 0,
-            Self::Word => 2,
-            Self::Long => 3,
-        }
-    }
-}
-
+/// The extra memory access of an addressing mode with a [`FullExtensionWord`].
+#[derive(Debug, PartialEq, Eq)]
 pub enum MemoryAction {
+    /// There is none.
     None,
+    /// The index is added before the access.
     IndirectPreIndexed(OuterDisplacementSize),
+    /// The index is added after the access.
     IndirectPostIndexed(OuterDisplacementSize),
+    /// There is no index.
     MemoryIndirect(OuterDisplacementSize),
 }
 
 impl FullExtensionWord {
-    /// Decodes the memory action based on the extension word fields.
-    ///
-    /// Namely this is affected by the fields:
-    ///
-    /// - `Self::index_suppress`
-    /// - `Self::index_indirect_selection`
-    /// - `Self::outer_displacement_size`
-    ///
-    /// It is an error to interpret the above fields independently from this function.
-    ///
-    /// Returns `None` if the extension word does not specify a valid memory action,
-    /// e.g. outer displacement size is 0
-    /// or the binary bits form a "reserved"/unsupported format.
-    pub fn decode_memory_action(&self) -> MemoryAction {
-        if self.index_suppress() {
-            MemoryAction::MemoryIndirect(self.outer_displacement_size())
-        } else {
-            if self.index_indirect_selection() {
-                MemoryAction::IndirectPostIndexed(self.outer_displacement_size())
-            } else {
-                MemoryAction::IndirectPreIndexed(self.outer_displacement_size())
-            }
+    /// The extra memory access, or [`None`] if the bits are reserved.
+    pub fn memory_action(&self) -> Option<MemoryAction> {
+        let selection = self.index_indirect_selection();
+        let size = match selection & 0b11 {
+            0b00 if selection == 0 => return Some(MemoryAction::None),
+            0b00 => return None,
+            0b01 => OuterDisplacementSize::Null,
+            0b10 => OuterDisplacementSize::Word,
+            _ => OuterDisplacementSize::Long,
+        };
+        let is_post_indexed = selection & 0b100 != 0;
+        match (self.index_suppress(), is_post_indexed) {
+            (true, true) => None,
+            (true, false) => Some(MemoryAction::MemoryIndirect(size)),
+            (false, true) => Some(MemoryAction::IndirectPostIndexed(size)),
+            (false, false) => Some(MemoryAction::IndirectPreIndexed(size)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FullExtensionWord, MemoryAction, OuterDisplacementSize};
+
+    /// Table 2-2 of the programmer's reference manual.
+    #[test]
+    fn memory_action_follows_the_manual() {
+        use MemoryAction::{IndirectPostIndexed, IndirectPreIndexed, MemoryIndirect};
+        use OuterDisplacementSize::{Long, Null, Word};
+        let actions = |index_suppress: u16| {
+            [0, 1, 2, 3, 4, 5, 6, 7].map(|selection| {
+                FullExtensionWord::from_bits(0x0100 | index_suppress << 6 | selection)
+                    .memory_action()
+            })
+        };
+        assert_eq!(
+            actions(0),
+            [
+                Some(MemoryAction::None),
+                Some(IndirectPreIndexed(Null)),
+                Some(IndirectPreIndexed(Word)),
+                Some(IndirectPreIndexed(Long)),
+                None,
+                Some(IndirectPostIndexed(Null)),
+                Some(IndirectPostIndexed(Word)),
+                Some(IndirectPostIndexed(Long)),
+            ]
+        );
+        assert_eq!(
+            actions(1),
+            [
+                Some(MemoryAction::None),
+                Some(MemoryIndirect(Null)),
+                Some(MemoryIndirect(Word)),
+                Some(MemoryIndirect(Long)),
+                None,
+                None,
+                None,
+                None,
+            ]
+        );
     }
 }

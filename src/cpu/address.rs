@@ -129,11 +129,13 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
 
     /// Adds the index and displacement of the queued extension word.
     fn indexed(&self, base: u32) -> u32 {
-        BriefExtensionWord::from_bits(self.queued).indexed_address_with(
-            base,
-            &self.registers.data,
-            |register| self.address_register(register as u8),
-        )
+        let extension = BriefExtensionWord::from_bits(self.queued);
+        let index = if extension.is_addr_reg() {
+            self.address_register(extension.reg())
+        } else {
+            self.data_register(extension.reg())
+        };
+        extension.indexed_address(base, index)
     }
 
     /// Takes immediate data. A byte is the low half of its word.

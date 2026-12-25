@@ -37,7 +37,7 @@ pub struct StatusRegister {
 
     /// Condition Code Register
     #[bits(8)]
-    pub ccr: ControlCodeRegister,
+    pub ccr: ConditionCodeRegister,
 }
 
 impl StatusRegister {
@@ -53,7 +53,7 @@ impl StatusRegister {
 /// The condition code register (CCR), the low byte of SR.
 #[bitfield(u8, order = Msb)]
 #[derive(PartialEq, Eq)]
-pub struct ControlCodeRegister {
+pub struct ConditionCodeRegister {
     #[bits(3)]
     _unused: u8,
     pub extend: bool,
@@ -76,7 +76,7 @@ pub struct SystemByte {
     pub interrupt_mask: u8,
 }
 
-impl ControlCodeRegister {
+impl ConditionCodeRegister {
     pub(crate) fn for_nbcd(previous: Self, result: u8, carry: bool, overflow: bool) -> Self {
         let mut ccr = previous
             .with_negate((result & 0x80) != 0)
@@ -184,7 +184,7 @@ impl Registers {
     ///
     /// Returns [`None`] if the `index` is out of bounds.
     pub fn data(&self, index: usize) -> Option<u32> {
-        self.data.get(index).cloned()
+        self.data.get(index).copied()
     }
 
     /// Gives access to a data register by `index` (0-7), to change it.
@@ -200,7 +200,7 @@ impl Registers {
     /// [`usp`](Self::usp) in user mode and the [`ssp`](Self::ssp) in supervisor
     /// mode.
     pub fn addr(&self, index: usize) -> Option<u32> {
-        self.addr.get(index).cloned()
+        self.addr.get(index).copied()
     }
 
     /// Gives access to an address register by `index` (0-6), to change it.
@@ -261,7 +261,7 @@ impl Registers {
         self.vector_base
     }
 
-    /// Builder method to set the vector_base register with a pre-existing value.
+    /// Replaces the Vector Base Register.
     ///
     /// This changes nothing for a 68000, which does not have this register.
     pub fn with_vector_base(self, vector_base: u32) -> Self {

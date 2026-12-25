@@ -4,8 +4,7 @@ mod common;
 
 use common::machine::*;
 use m68k_emu::{
-    CpuState, M68k, M68kDebugger, Registers, RunState, SNAPSHOT_LENGTH, SnapshotError,
-    StatusRegister,
+    CpuState, M68k, Registers, RunState, SNAPSHOT_LENGTH, SnapshotError, StatusRegister,
 };
 
 const NOP: u16 = 0x4E71;
@@ -108,10 +107,6 @@ fn restored_run_is_identical() {
     assert_eq!(d(&original, 0), 4);
 }
 
-struct SilentDebugger;
-
-impl M68kDebugger for SilentDebugger {}
-
 #[test]
 fn stopped_snapshot_wakes_after_restore() {
     let code = [0x4E72, 0x2300, NOP, NOP]; // STOP #$2300
@@ -120,7 +115,7 @@ fn stopped_snapshot_wakes_after_restore() {
     let bytes = cpu.state().to_bytes();
 
     let bus = running_at(0x1000, &code).bus;
-    let mut cpu = M68k::with_debugger(bus, SilentDebugger);
+    let mut cpu = M68k::new(bus);
     cpu.set_state(CpuState::from_bytes(&bytes).unwrap());
     cpu.bus.interrupt_level = 4;
     cpu.step();

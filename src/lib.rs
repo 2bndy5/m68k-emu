@@ -7,7 +7,7 @@
 //! [`M68k::step`] or [`M68k::run_until`].
 //!
 //! ```
-//! use m68k_emu::{Access, BusFault, Lanes, M68k, M68kBus, Reply, Wait};
+//! use m68k_emu::{Access, BusFault, M68k, M68kBus, Reply, Wait};
 //!
 //! /// 64 KiB of RAM and nothing else.
 //! struct FlatMemory([u16; 0x8000]);
@@ -26,11 +26,7 @@
 //!
 //!     fn write(&mut self, access: Access, data: u16) -> Result<Wait, BusFault> {
 //!         let word = self.word(access)?;
-//!         *word = match access.lanes {
-//!             Lanes::Word => data,
-//!             Lanes::Upper => *word & 0x00FF | data & 0xFF00,
-//!             Lanes::Lower => *word & 0xFF00 | data & 0x00FF,
-//!         };
+//!         *word = access.lanes.merge(*word, data);
 //!         Ok(Wait(0))
 //!     }
 //! }
@@ -65,4 +61,4 @@ mod model;
 pub use model::Model;
 
 mod register;
-pub use register::{ControlCodeRegister, Registers, StatusRegister, SystemByte};
+pub use register::{ConditionCodeRegister, Registers, StatusRegister, SystemByte};
