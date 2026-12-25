@@ -25,6 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # push tags and make releases
+      id-token: write # prove to crates.io that this workflow publishes
       pull-requests: read # see whether the commit comes from the release pull request
     steps:
       - name: Check out the repository
@@ -39,8 +40,6 @@ jobs:
       - name: Publish, tag and release
         env:
           GIT_TOKEN: ${{ github.token }}
-          # Only the first version of a crate needs this. After it, crates.io can trust this workflow itself.
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: release-plz release --config .config/release-plz.toml
 
   pull-request:
