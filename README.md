@@ -45,3 +45,8 @@ Whatever the emulated program does wrong becomes an exception of the emulated CP
 - The emulation cannot pause in the middle of an instruction. A device that takes the bus delays the CPU through wait states.
 - Interrupts are sampled between instructions. The real chip samples them at a point near the end of an instruction.
 - The number of clocks of a bus error comes from WinUAE, because the manual and the test suite do not settle it.
+
+### Before the first release
+
+- Choose a license, and name it in `Cargo.toml`.
+- Settle `divu_idle` in `src/cpu/exec/mul_div.rs` first. It uses the algorithm of WinUAE, which is under the GPL, so it may limit the choice.
