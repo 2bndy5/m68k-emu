@@ -54,3 +54,16 @@ fn modified_next_instruction_runs_from_prefetch() {
     assert_eq!(cpu.bus.word(0x1002), 0x7201);
     assert_eq!(d(&cpu, 1), 2);
 }
+
+#[test]
+fn addq_to_a7_uses_the_active_stack() {
+    let mut cpu = running_at(0x1000, &[0x508F, 0x508F]); // ADDQ.L #8,A7
+    cpu.step();
+    let registers = cpu.state().registers;
+    assert_eq!((registers.usp(), registers.ssp()), (0x7000, 0x8008));
+
+    set_sr(&mut cpu, 0);
+    cpu.step();
+    let registers = cpu.state().registers;
+    assert_eq!((registers.usp(), registers.ssp()), (0x7008, 0x8008));
+}

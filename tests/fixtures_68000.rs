@@ -14,14 +14,6 @@ use m68k_emu::{
 /// Files whose instructions are not implemented yet.
 const PENDING: &[&str] = &[
     "ABCD",
-    "ADD.b",
-    "ADD.l",
-    "ADD.w",
-    "ADDA.l",
-    "ADDA.w",
-    "ADDX.b",
-    "ADDX.l",
-    "ADDX.w",
     "AND.b",
     "AND.l",
     "AND.w",
@@ -40,14 +32,6 @@ const PENDING: &[&str] = &[
     "BTST",
     "Bcc",
     "CHK",
-    "CLR.b",
-    "CLR.l",
-    "CLR.w",
-    "CMP.b",
-    "CMP.l",
-    "CMP.w",
-    "CMPA.l",
-    "CMPA.w",
     "DBcc",
     "DIVS",
     "DIVU",
@@ -56,8 +40,6 @@ const PENDING: &[&str] = &[
     "EOR.w",
     "EORItoCCR",
     "EORItoSR",
-    "EXT.l",
-    "EXT.w",
     "JMP",
     "JSR",
     "LSL.b",
@@ -74,12 +56,6 @@ const PENDING: &[&str] = &[
     "MULS",
     "MULU",
     "NBCD",
-    "NEG.b",
-    "NEG.l",
-    "NEG.w",
-    "NEGX.b",
-    "NEGX.l",
-    "NEGX.w",
     "NOT.b",
     "NOT.l",
     "NOT.w",
@@ -106,20 +82,9 @@ const PENDING: &[&str] = &[
     "RTS",
     "SBCD",
     "STOP",
-    "SUB.b",
-    "SUB.l",
-    "SUB.w",
-    "SUBA.l",
-    "SUBA.w",
-    "SUBX.b",
-    "SUBX.l",
-    "SUBX.w",
     "Scc",
     "TAS",
     "TRAPV",
-    "TST.b",
-    "TST.l",
-    "TST.w",
 ];
 
 /// Cases that are allowed to differ, as (case name, reason).
@@ -153,6 +118,41 @@ fixture! {
     swap: "SWAP";
     link: "LINK";
     unlink: "UNLINK";
+    add_b: "ADD.b";
+    add_w: "ADD.w";
+    add_l: "ADD.l";
+    adda_w: "ADDA.w";
+    adda_l: "ADDA.l";
+    addx_b: "ADDX.b";
+    addx_w: "ADDX.w";
+    addx_l: "ADDX.l";
+    sub_b: "SUB.b";
+    sub_w: "SUB.w";
+    sub_l: "SUB.l";
+    suba_w: "SUBA.w";
+    suba_l: "SUBA.l";
+    subx_b: "SUBX.b";
+    subx_w: "SUBX.w";
+    subx_l: "SUBX.l";
+    cmp_b: "CMP.b";
+    cmp_w: "CMP.w";
+    cmp_l: "CMP.l";
+    cmpa_w: "CMPA.w";
+    cmpa_l: "CMPA.l";
+    neg_b: "NEG.b";
+    neg_w: "NEG.w";
+    neg_l: "NEG.l";
+    negx_b: "NEGX.b";
+    negx_w: "NEGX.w";
+    negx_l: "NEGX.l";
+    clr_b: "CLR.b";
+    clr_w: "CLR.w";
+    clr_l: "CLR.l";
+    tst_b: "TST.b";
+    tst_w: "TST.w";
+    tst_l: "TST.l";
+    ext_w: "EXT.w";
+    ext_l: "EXT.l";
 }
 
 #[test]
