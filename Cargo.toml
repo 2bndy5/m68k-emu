@@ -3,6 +3,11 @@ name = "m68k-emu"
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
+description = "A Motorola 68000 emulator for no_std, accurate to the clock and bus access"
+repository = "https://github.com/2bndy5/m68k-emu"
+keywords = ["68000", "m68k", "motorola", "emulator", "cpu"]
+categories = ["emulators", "embedded", "no-std::no-alloc"]
+include = ["/src", "/CHANGELOG.md", "/LICENSE", "/README.md"]
 
 [dependencies]
 bitfield-struct = "0.12.1"

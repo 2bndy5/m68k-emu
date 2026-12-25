@@ -30,6 +30,10 @@
 - use `cargo doc` to generate documentation for the project.
 - adhere to the DRY (Don't Repeat Yourself) convention. If similar code is
   needed, then it should be abstracted into reusable parts.
+- write commits and pull request titles as
+  [Conventional Commits](https://www.conventionalcommits.org). A pull request is
+  squashed into one commit that has its title, and the changelog is made from it.
+- do not edit `CHANGELOG.md` or the version by hand, since `release-plz` does.
 - The snapshot versioning shall only support version 1. Any changes to snapshot
   implementation shall be considered a milestone towards snapshot version 1
   (stability). We will not be concerned with migrating from older iterations of

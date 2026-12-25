@@ -31,6 +31,10 @@ The suite runs one instruction at a time and has no interrupts, traces, bus erro
 
 ### Usage
 
+```bash
+cargo add m68k-emu
+```
+
 Implement `M68kBus` for your machine. The CPU reports every access with the clock at which it starts, so the machine can first run its other devices up to that clock, and then answer with wait states. See the crate documentation (`cargo doc --open`) for a complete example.
 
 ```rust
@@ -45,6 +49,10 @@ Whatever the emulated program does wrong becomes an exception of the emulated CP
 - The emulation cannot pause in the middle of an instruction. A device that takes the bus delays the CPU through wait states.
 - Interrupts are sampled between instructions. The real chip samples them at a point near the end of an instruction.
 - The number of clocks of a bus error comes from WinUAE, because the manual and the test suite do not settle it.
+
+## Releases
+
+After each merge, [release-plz](https://release-plz.dev) opens or renews a pull request with the next version and changelog. Merging that one publishes the crate on [crates.io](https://crates.io/crates/m68k-emu) and makes a release with a tag such as `v0.2.0`.
 
 ## License
 
