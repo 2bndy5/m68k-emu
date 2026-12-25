@@ -37,7 +37,7 @@
 - The snapshot versioning shall only support version 1. Any changes to snapshot
   implementation shall be considered a milestone towards snapshot version 1
   (stability). We will not be concerned with migrating from older iterations of
-  snapshot implementations until this project is deployed.
+  snapshot implementations until the m68k-emu crate hits v1.0.
 
 ## Inspecting integration tests assets
 
