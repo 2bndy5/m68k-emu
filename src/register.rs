@@ -3,7 +3,8 @@ use bitfield_struct::bitfield;
 use crate::instruction::Size;
 use crate::state::SNAPSHOT_LENGTH;
 
-#[derive(Debug, Clone, Copy, Default)]
+/// The registers that a program can use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Registers {
     /// Data Registers (D0 - D7)
     pub(crate) data: [u32; 8],
@@ -28,6 +29,7 @@ pub struct Registers {
 }
 
 #[bitfield(u16, order = Msb)]
+#[derive(PartialEq, Eq)]
 pub struct StatusRegister {
     /// System Byte
     #[bits(8)]
@@ -47,6 +49,7 @@ impl StatusRegister {
 }
 
 #[bitfield(u8, order = Msb)]
+#[derive(PartialEq, Eq)]
 pub struct ControlCodeRegister {
     #[bits(3)]
     _unused: u8,
@@ -58,6 +61,7 @@ pub struct ControlCodeRegister {
 }
 
 #[bitfield(u8, order = Msb)]
+#[derive(PartialEq, Eq)]
 pub struct SystemByte {
     pub trace_mode: bool,
     _unused: bool,

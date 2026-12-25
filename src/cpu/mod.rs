@@ -10,8 +10,10 @@ mod address;
 mod bus;
 mod exception;
 mod exec;
+mod snapshot;
 
 pub use bus::{Access, Acknowledge, BusFault, FunctionCode, Lanes, M68kBus, Reply, Wait};
+pub use snapshot::{SNAPSHOT_LENGTH, SnapshotError};
 
 /// A 68000 connected to a machine.
 ///
@@ -57,7 +59,7 @@ pub enum RunState {
 }
 
 /// Everything the CPU remembers between two steps.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct CpuState {
     /// The programmer's registers. The PC is the address of the next
     /// instruction.
