@@ -28,8 +28,8 @@
 //!         let word = self.word(access)?;
 //!         *word = match access.lanes {
 //!             Lanes::Word => data,
-//!             Lanes::Upper => *word & 0x00FF | data,
-//!             Lanes::Lower => *word & 0xFF00 | data,
+//!             Lanes::Upper => *word & 0x00FF | data & 0xFF00,
+//!             Lanes::Lower => *word & 0xFF00 | data & 0x00FF,
 //!         };
 //!         Ok(Wait(0))
 //!     }
@@ -51,7 +51,7 @@
 mod cpu;
 pub use cpu::{
     Access, Acknowledge, BusFault, CpuState, ExceptionVector, FunctionCode, Lanes, M68k, M68kBus,
-    Reply, RunState, SNAPSHOT_LENGTH, SnapshotError, Wait,
+    Reply, RunState, SNAPSHOT_LENGTH, SnapshotError, TestAndSetFault, Wait,
 };
 
 mod debugger;

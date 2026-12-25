@@ -5,7 +5,7 @@ mod common;
 use common::{fixture::Activity, machine::*};
 use m68k_emu::{
     Access, Acknowledge, BusFault, CpuState, FunctionCode, Lanes, M68k, M68kBus, Reply, RunState,
-    Wait,
+    TestAndSetFault, Wait,
 };
 
 const NOP: u16 = 0x4E71;
@@ -413,22 +413,29 @@ fn run_until_returns_when_halted_or_stopped() {
 }
 
 /// A bus with one word that relies on the default `test_and_set`.
-struct OneWord(u16, Vec<(bool, u64)>);
+struct OneWord {
+    word: u16,
+    log: Vec<(bool, u64)>,
+    read_only: bool,
+}
 
 impl M68kBus for OneWord {
     fn read(&mut self, access: Access) -> Result<Reply, BusFault> {
-        self.1.push((false, access.clock));
+        self.log.push((false, access.clock));
         Ok(Reply {
-            data: self.0,
+            data: self.word,
             wait: 1,
         })
     }
 
     fn write(&mut self, access: Access, data: u16) -> Result<Wait, BusFault> {
-        self.1.push((true, access.clock));
+        self.log.push((true, access.clock));
+        if self.read_only {
+            return Err(BusFault);
+        }
         match access.lanes {
-            Lanes::Lower => self.0 = self.0 & 0xFF00 | data,
-            _ => self.0 = self.0 & 0x00FF | data,
+            Lanes::Lower => self.word = self.word & 0xFF00 | data & 0x00FF,
+            _ => self.word = self.word & 0x00FF | data & 0xFF00,
         }
         Ok(Wait(2))
     }
@@ -437,7 +444,11 @@ impl M68kBus for OneWord {
 #[test]
 fn default_test_and_set_is_a_read_and_a_write() {
     for (lanes, expected) in [(Lanes::Upper, 0x9234), (Lanes::Lower, 0x12B4)] {
-        let mut bus = OneWord(0x1234, Vec::new());
+        let mut bus = OneWord {
+            word: 0x1234,
+            log: Vec::new(),
+            read_only: false,
+        };
         let access = Access {
             address: 0,
             lanes,
@@ -446,7 +457,92 @@ fn default_test_and_set_is_a_read_and_a_write() {
         };
         let reply = bus.test_and_set(access).unwrap();
         assert_eq!((reply.data, reply.wait), (0x1234, 3));
-        assert_eq!(bus.0, expected);
-        assert_eq!(bus.1, [(false, 100), (true, 107)]);
+        assert_eq!(bus.word, expected);
+        assert_eq!(bus.log, [(false, 100), (true, 107)]);
+
+        bus.read_only = true;
+        assert_eq!(
+            bus.test_and_set(access),
+            Err(TestAndSetFault::Write { wait: 1 })
+        );
+    }
+}
+
+#[test]
+fn tas_bus_error_tells_which_half_failed() {
+    // Start of TAS, exception, and the clocks before the fault.
+    const ENTRY: u32 = 12 + 28 + 8 + 10;
+    let failing = |write: bool| {
+        let mut cpu = running_at(0x1000, &[0x4AD0, NOP, NOP]); // TAS (A0)
+        set_a(&mut cpu, 0, 0x3000);
+        let faults = if write {
+            &mut cpu.bus.write_faults
+        } else {
+            &mut cpu.bus.faults
+        };
+        faults.insert(0x3000);
+        cpu
+    };
+
+    let mut cpu = failing(false);
+    assert_eq!(cpu.step(), 4 + ENTRY);
+    assert_eq!(pc(&cpu), handler(2));
+    assert_eq!(cpu.bus.word(0x7FF2) & 0x1F, 0b10101, "a read");
+
+    let mut cpu = failing(true);
+    assert_eq!(cpu.step(), 10 + ENTRY);
+    assert_eq!(pc(&cpu), handler(2));
+    assert_eq!(cpu.bus.word(0x7FF2) & 0x1F, 0b00101, "a write");
+
+    // The wait states of the read count too, and those of the 11 accesses of
+    // the exception that follows.
+    let mut cpu = failing(true);
+    cpu.bus.wait = 3;
+    assert_eq!(cpu.step(), 10 + 3 + ENTRY + 11 * 3);
+}
+
+#[test]
+fn machine_can_delay_the_interrupt_acknowledge() {
+    let mut cpu = running_at(0x1000, &[NOP; 3]);
+    set_sr(&mut cpu, 0x2000);
+    cpu.bus.interrupt_level = 4;
+    cpu.bus.acknowledge_wait = 5;
+    assert_eq!(cpu.step(), 44 + 5);
+    assert_eq!(cpu.bus.clocks, [6, 23, 27, 31, 35, 39, 45]);
+}
+
+#[test]
+fn byte_writes_drive_both_halves_of_the_bus() {
+    for address in [0x3000, 0x3001] {
+        let mut cpu = running_at(0x1000, &[0x1080, NOP, NOP]); // MOVE.B D0,(A0)
+        set_d(&mut cpu, 0, 0xFFFF_FF5A);
+        set_a(&mut cpu, 0, address);
+        cpu.step();
+        let written = cpu.bus.log.iter().find_map(|activity| match activity {
+            Activity::Access {
+                write: true, data, ..
+            } => Some(*data),
+            _ => None,
+        });
+        assert_eq!(written, Some(0x5A5A));
+        let stored = if address & 1 == 0 { 0x5A00 } else { 0x005A };
+        assert_eq!(cpu.bus.word(0x3000), stored);
+    }
+}
+
+#[test]
+fn bus_fault_on_vector_fetch() {
+    // TRAP #0 and an interrupt of level 4
+    for (level, vector) in [(0, 32), (4, 28)] {
+        let mut cpu = running_at(0x1000, &[0x4E40, NOP, NOP]);
+        set_sr(&mut cpu, 0x2000);
+        cpu.bus.interrupt_level = level;
+        cpu.bus.faults.insert(vector * 4);
+        cpu.step();
+        assert_eq!(pc(&cpu), handler(2));
+        let frame = cpu.state().registers.ssp();
+        assert_eq!(frame, 0x8000 - 6 - 14);
+        assert_eq!(cpu.bus.word(frame) & 0x1F, 0b11101);
+        assert_eq!(cpu.bus.long(frame + 2), vector * 4);
     }
 }

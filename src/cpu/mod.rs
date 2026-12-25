@@ -12,7 +12,9 @@ mod exception;
 mod exec;
 mod snapshot;
 
-pub use bus::{Access, Acknowledge, BusFault, FunctionCode, Lanes, M68kBus, Reply, Wait};
+pub use bus::{
+    Access, Acknowledge, BusFault, FunctionCode, Lanes, M68kBus, Reply, TestAndSetFault, Wait,
+};
 pub use exception::ExceptionVector;
 pub use snapshot::{SNAPSHOT_LENGTH, SnapshotError};
 

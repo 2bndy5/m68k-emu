@@ -75,12 +75,13 @@ impl M68kBus for Chaos {
         }
     }
 
-    fn acknowledge_interrupt(&mut self, _level: u8, _clock: u64) -> Acknowledge {
-        match self.random.next() % 3 {
+    fn acknowledge_interrupt(&mut self, _level: u8, _clock: u64) -> (Acknowledge, Wait) {
+        let answer = match self.random.next() % 3 {
             0 => Acknowledge::Autovector,
             1 => Acknowledge::Vector(self.random.next() as u8),
             _ => Acknowledge::Spurious,
-        }
+        };
+        (answer, Wait(self.wait()))
     }
 }
 

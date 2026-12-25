@@ -10,8 +10,11 @@ pub trait M68kBus {
     /// Reads the lanes selected by `access`.
     fn read(&mut self, access: Access) -> Result<Reply, BusFault>;
 
-    /// Writes the lanes selected by `access`. Lanes that are not selected are
-    /// zero in `data`, and must stay unchanged in memory.
+    /// Writes the lanes selected by `access`. Other lanes must stay unchanged
+    /// in memory.
+    ///
+    /// As on the real chip, a byte is in both halves of `data`. Hardware that
+    /// ignores the lanes sees it twice.
     fn write(&mut self, access: Access, data: u16) -> Result<Wait, BusFault>;
 
     /// Reads a byte and writes it back with bit 7 set, as one indivisible
@@ -20,17 +23,19 @@ pub trait M68kBus {
     /// The read, a pause of 2 clocks and the write take 10 clocks, plus the
     /// wait states of the reply. A machine that does not support this cycle
     /// can override this method, for example to drop the write.
-    fn test_and_set(&mut self, access: Access) -> Result<Reply, BusFault> {
+    ///
+    /// If the write fails, the CPU still spends the 10 clocks and the wait
+    /// states of the read. If the read fails, it spends 4 clocks.
+    fn test_and_set(&mut self, access: Access) -> Result<Reply, TestAndSetFault> {
         let reply = self.read(access)?;
-        let data = match access.lanes {
-            Lanes::Lower => (reply.data | 0x0080) & 0x00FF,
-            _ => (reply.data | 0x8000) & 0xFF00,
-        };
+        let data = on_both_halves(byte_from_lane(reply.data, access.lanes) | 0x80);
         let write = Access {
             clock: access.clock + 6 + u64::from(reply.wait),
             ..access
         };
-        let Wait(wait) = self.write(write, data)?;
+        let Wait(wait) = self
+            .write(write, data)
+            .map_err(|BusFault| TestAndSetFault::Write { wait: reply.wait })?;
         Ok(Reply {
             data: reply.data,
             wait: reply.wait.saturating_add(wait),
@@ -49,9 +54,13 @@ pub trait M68kBus {
     }
 
     /// The CPU accepts the interrupt of the given level.
-    fn acknowledge_interrupt(&mut self, level: u8, clock: u64) -> Acknowledge {
+    ///
+    /// This takes 4 clocks plus the wait states. On the real chip an
+    /// autovectored acknowledge is synchronized with the slower E clock. A
+    /// machine that needs this delay adds it as wait states.
+    fn acknowledge_interrupt(&mut self, level: u8, clock: u64) -> (Acknowledge, Wait) {
         let _ = (level, clock);
-        Acknowledge::Autovector
+        (Acknowledge::Autovector, Wait(0))
     }
 
     /// The `RESET` instruction resets all devices, but not the CPU.
@@ -82,6 +91,19 @@ pub enum Lanes {
     Upper,
     /// The byte at the odd address, in bits 0-7.
     Lower,
+}
+
+/// The byte that a word on the bus holds in the given lane.
+pub(super) fn byte_from_lane(data: u16, lanes: Lanes) -> u8 {
+    match lanes {
+        Lanes::Lower => data as u8,
+        _ => (data >> 8) as u8,
+    }
+}
+
+/// How the CPU drives the bus to write a byte.
+pub(super) fn on_both_halves(byte: u8) -> u16 {
+    u16::from_be_bytes([byte, byte])
 }
 
 /// The address space of an access.
@@ -116,6 +138,24 @@ pub struct Wait(pub u32);
 /// The CPU then raises a bus error exception.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BusFault;
+
+/// The half of a [`M68kBus::test_and_set`] that failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TestAndSetFault {
+    /// The read failed, so there was no write.
+    Read,
+    /// The read succeeded, but the write failed.
+    Write {
+        /// The wait states of the read.
+        wait: u32,
+    },
+}
+
+impl From<BusFault> for TestAndSetFault {
+    fn from(BusFault: BusFault) -> Self {
+        Self::Read
+    }
+}
 
 /// How a machine answers an interrupt acknowledge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

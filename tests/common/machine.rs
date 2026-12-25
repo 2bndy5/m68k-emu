@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use m68k_emu::{
     Access, Acknowledge, BusFault, CpuState, Lanes, M68k, M68kBus, M68kDebugger, Registers, Reply,
-    RunState, StatusRegister, Wait,
+    RunState, StatusRegister, TestAndSetFault, Wait,
 };
 
 use super::fixture::Activity;
@@ -19,9 +19,13 @@ pub struct Machine {
     pub wait: u32,
     /// Accesses to these even addresses fail.
     pub faults: HashSet<u32>,
+    /// Writes to these even addresses fail.
+    pub write_faults: HashSet<u32>,
     pub interrupt_level: u8,
     pub acknowledge: Option<Acknowledge>,
     pub acknowledged: Vec<u8>,
+    /// Wait states of an interrupt acknowledge.
+    pub acknowledge_wait: u32,
     /// Ignore the write of a `TAS`, as a Genesis does.
     pub drop_tas_write: bool,
     pub device_resets: usize,
@@ -93,18 +97,21 @@ impl M68kBus for Machine {
 
     fn write(&mut self, access: Access, data: u16) -> Result<Wait, BusFault> {
         self.record(access, true, data);
-        if self.faults.contains(&access.address) {
+        if self.faults.contains(&access.address) || self.write_faults.contains(&access.address) {
             return Err(BusFault);
         }
         self.store(access, data);
         Ok(Wait(self.wait))
     }
 
-    fn test_and_set(&mut self, access: Access) -> Result<Reply, BusFault> {
+    fn test_and_set(&mut self, access: Access) -> Result<Reply, TestAndSetFault> {
         let reply = self.read(access)?;
         self.log.push(Activity::Idle(2));
         let data = reply.data | 0x8080;
         self.record(access, true, data);
+        if self.write_faults.contains(&access.address) {
+            return Err(TestAndSetFault::Write { wait: reply.wait });
+        }
         if !self.drop_tas_write {
             self.store(access, data);
         }
@@ -119,9 +126,10 @@ impl M68kBus for Machine {
         self.interrupt_level
     }
 
-    fn acknowledge_interrupt(&mut self, level: u8, _clock: u64) -> Acknowledge {
+    fn acknowledge_interrupt(&mut self, level: u8, _clock: u64) -> (Acknowledge, Wait) {
         self.acknowledged.push(level);
-        self.acknowledge.unwrap_or(Acknowledge::Autovector)
+        let answer = self.acknowledge.unwrap_or(Acknowledge::Autovector);
+        (answer, Wait(self.acknowledge_wait))
     }
 
     fn reset_devices(&mut self, _clock: u64) {

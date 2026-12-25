@@ -2,7 +2,8 @@
 
 use super::{
     Access, Acknowledge, BusFault, Exec, Fault, FaultKind, FunctionCode, Lanes, M68k, M68kBus,
-    Reply,
+    Reply, TestAndSetFault, Wait,
+    bus::{byte_from_lane, on_both_halves},
 };
 use crate::{M68kDebugger, instruction::Size};
 
@@ -46,8 +47,9 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
 
     /// Tells the machine that an interrupt is accepted, and asks for its vector.
     pub(super) fn acknowledge(&mut self, level: u8) -> Acknowledge {
-        let answer = self.bus.acknowledge_interrupt(level, self.clock);
+        let (answer, Wait(wait)) = self.bus.acknowledge_interrupt(level, self.clock);
         self.advance(ACCESS_CLOCKS);
+        self.advance(wait);
         answer
     }
 
@@ -98,28 +100,20 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     fn complete<T>(
         &mut self,
         result: Result<T, BusFault>,
-        clocks: u32,
         wait: impl Fn(&T) -> u32,
         fault: Fault,
     ) -> Exec<T> {
-        match result {
-            Ok(value) => {
-                self.advance(clocks);
-                self.advance(wait(&value));
-                Ok(value)
-            }
-            Err(BusFault) => {
-                self.advance(clocks);
-                Err(fault)
-            }
-        }
+        self.advance(ACCESS_CLOCKS);
+        let value = result.map_err(|BusFault| fault)?;
+        self.advance(wait(&value));
+        Ok(value)
     }
 
     fn read_lanes(&mut self, address: u32, lanes: Lanes, space: Space) -> Exec<u16> {
         let access = self.access(address, lanes, space);
         let fault = self.fault(FaultKind::Bus, address, false, space);
         let result = self.bus.read(access);
-        self.complete(result, ACCESS_CLOCKS, |reply| reply.wait, fault)
+        self.complete(result, |reply| reply.wait, fault)
             .map(|reply| reply.data)
     }
 
@@ -127,8 +121,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
         let access = self.access(address, lanes, Space::Data);
         let fault = self.fault(FaultKind::Bus, address, true, Space::Data);
         let result = self.bus.write(access, data);
-        self.complete(result, ACCESS_CLOCKS, |wait| wait.0, fault)
-            .map(|_| ())
+        self.complete(result, |wait| wait.0, fault).map(|_| ())
     }
 
     /// Reads a zero-extended value.
@@ -161,11 +154,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     ) -> Exec<()> {
         if size == Size::Byte {
             let lanes = byte_lane(address);
-            let data = match lanes {
-                Lanes::Lower => value as u16 & 0x00FF,
-                _ => (value as u16) << 8,
-            };
-            return self.write_lanes(address, lanes, data);
+            return self.write_lanes(address, lanes, on_both_halves(value as u8));
         }
         // The fault reports the address of the word that comes first.
         let high = (address, (value >> 16) as u16);
@@ -187,15 +176,17 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     pub(super) fn test_and_set(&mut self, address: u32) -> Exec<u8> {
         let lanes = byte_lane(address);
         let access = self.access(address, lanes, Space::Data);
-        let fault = self.fault(FaultKind::Bus, address, false, Space::Data);
-        let result = self.bus.test_and_set(access);
-        let clocks = if result.is_ok() {
-            TEST_AND_SET_CLOCKS
-        } else {
-            ACCESS_CLOCKS
+        let (clocks, wait, result) = match self.bus.test_and_set(access) {
+            Ok(Reply { data, wait }) => (TEST_AND_SET_CLOCKS, wait, Ok(data)),
+            Err(TestAndSetFault::Read) => (ACCESS_CLOCKS, 0, Err(false)),
+            Err(TestAndSetFault::Write { wait }) => (TEST_AND_SET_CLOCKS, wait, Err(true)),
         };
-        let reply: Reply = self.complete(result, clocks, |reply| reply.wait, fault)?;
-        Ok(byte_from_lane(reply.data, lanes))
+        self.advance(clocks);
+        self.advance(wait);
+        match result {
+            Ok(data) => Ok(byte_from_lane(data, lanes)),
+            Err(write) => Err(self.fault(FaultKind::Bus, address, write, Space::Data)),
+        }
     }
 
     /// Fetches the word after the ones already in the queue.
@@ -247,12 +238,5 @@ fn byte_lane(address: u32) -> Lanes {
         Lanes::Upper
     } else {
         Lanes::Lower
-    }
-}
-
-fn byte_from_lane(data: u16, lanes: Lanes) -> u8 {
-    match lanes {
-        Lanes::Lower => data as u8,
-        _ => (data >> 8) as u8,
     }
 }
