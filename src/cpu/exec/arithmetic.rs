@@ -20,12 +20,25 @@ use crate::{
 pub(super) enum Alu {
     Add,
     Sub,
+    And,
+    Or,
+    Eor,
 }
 
 impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     /// Calculates a result and sets the flags.
     fn calculate(&mut self, operation: Alu, destination: u32, source: u32, size: Size) -> u32 {
+        let logic = |result| {
+            let previous = self.registers.status.ccr();
+            (
+                result,
+                ControlCodeRegister::for_logic(previous, result, &size),
+            )
+        };
         let (result, ccr) = match operation {
+            Alu::And => logic(destination & source),
+            Alu::Or => logic(destination | source),
+            Alu::Eor => logic(destination ^ source),
             Alu::Add => {
                 let result = destination.wrapping_add(source);
                 let ccr = ControlCodeRegister::for_add(destination, source, result, &size);
@@ -274,7 +287,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
     }
 
     /// Reads the operand before an address register, with its low word first.
-    fn read_decrement(&mut self, register: u8, size: Size) -> Exec<u32> {
+    pub(super) fn read_decrement(&mut self, register: u8, size: Size) -> Exec<u32> {
         let old_address = self.address_register(register);
         let address = self.predecrement(register, size);
         let result = if size == Size::Long {

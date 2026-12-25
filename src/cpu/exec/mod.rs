@@ -4,6 +4,8 @@ use super::{Exec, M68k, M68kBus, exception::vector};
 use crate::{M68kDebugger, OpCode};
 
 mod arithmetic;
+mod bcd;
+mod logic;
 mod transfer;
 
 use arithmetic::Alu;
@@ -46,6 +48,18 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
             OpCode::Clr(opcode) => self.clr(opcode),
             OpCode::Tst(opcode) => self.tst(opcode),
             OpCode::Ext(opcode) => self.ext(opcode),
+            OpCode::And(opcode) => self.alu(Alu::And, opcode),
+            OpCode::Andi(opcode) => self.alu_immediate(Alu::And, opcode),
+            OpCode::Or(opcode) => self.alu(Alu::Or, opcode),
+            OpCode::Ori(opcode) => self.alu_immediate(Alu::Or, opcode),
+            OpCode::Eor(opcode) => self.alu(Alu::Eor, opcode),
+            OpCode::Eori(opcode) => self.alu_immediate(Alu::Eor, opcode),
+            OpCode::Not(opcode) => self.not(opcode),
+            OpCode::Abcd(opcode) => self.alu_decimal(Alu::Add, opcode),
+            OpCode::Sbcd(opcode) => self.alu_decimal(Alu::Sub, opcode),
+            OpCode::Nbcd(ea) => self.nbcd(ea),
+            OpCode::Scc(opcode) => self.scc(opcode),
+            OpCode::Tas(ea) => self.tas(ea),
             _ => self.reject_instruction(vector::ILLEGAL_INSTRUCTION),
         }
     }

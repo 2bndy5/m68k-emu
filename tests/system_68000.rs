@@ -67,3 +67,19 @@ fn addq_to_a7_uses_the_active_stack() {
     let registers = cpu.state().registers;
     assert_eq!((registers.usp(), registers.ssp()), (0x7008, 0x8008));
 }
+
+#[test]
+fn tas_write_can_be_dropped() {
+    let mut cpu = running_at(0x1000, &[0x4AD0, 0x4E71, 0x4E71]); // TAS (A0)
+    set_a(&mut cpu, 0, 0x3000);
+    set_sr(&mut cpu, 0x271F);
+    cpu.bus.drop_tas_write = true;
+    assert_eq!(cpu.step(), 14);
+    assert_eq!(cpu.bus.word(0x3000), 0);
+    assert_eq!(sr(&cpu) & 0x1F, 0b10100, "Z comes from the value read");
+
+    let mut cpu = running_at(0x1000, &[0x4AD0, 0x4E71, 0x4E71]);
+    set_a(&mut cpu, 0, 0x3001);
+    assert_eq!(cpu.step(), 14);
+    assert_eq!(cpu.bus.word(0x3000), 0x0080);
+}

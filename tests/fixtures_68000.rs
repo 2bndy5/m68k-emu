@@ -13,10 +13,6 @@ use m68k_emu::{
 
 /// Files whose instructions are not implemented yet.
 const PENDING: &[&str] = &[
-    "ABCD",
-    "AND.b",
-    "AND.l",
-    "AND.w",
     "ANDItoCCR",
     "ANDItoSR",
     "ASL.b",
@@ -35,9 +31,6 @@ const PENDING: &[&str] = &[
     "DBcc",
     "DIVS",
     "DIVU",
-    "EOR.b",
-    "EOR.l",
-    "EOR.w",
     "EORItoCCR",
     "EORItoSR",
     "JMP",
@@ -55,13 +48,6 @@ const PENDING: &[&str] = &[
     "MOVEtoUSP",
     "MULS",
     "MULU",
-    "NBCD",
-    "NOT.b",
-    "NOT.l",
-    "NOT.w",
-    "OR.b",
-    "OR.l",
-    "OR.w",
     "ORItoCCR",
     "ORItoSR",
     "RESET",
@@ -80,10 +66,7 @@ const PENDING: &[&str] = &[
     "RTE",
     "RTR",
     "RTS",
-    "SBCD",
     "STOP",
-    "Scc",
-    "TAS",
     "TRAPV",
 ];
 
@@ -153,6 +136,23 @@ fixture! {
     tst_l: "TST.l";
     ext_w: "EXT.w";
     ext_l: "EXT.l";
+    and_b: "AND.b";
+    and_w: "AND.w";
+    and_l: "AND.l";
+    or_b: "OR.b";
+    or_w: "OR.w";
+    or_l: "OR.l";
+    eor_b: "EOR.b";
+    eor_w: "EOR.w";
+    eor_l: "EOR.l";
+    not_b: "NOT.b";
+    not_w: "NOT.w";
+    not_l: "NOT.l";
+    abcd: "ABCD";
+    sbcd: "SBCD";
+    nbcd: "NBCD";
+    scc: "Scc";
+    tas: "TAS";
 }
 
 #[test]
