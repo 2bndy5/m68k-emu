@@ -56,22 +56,16 @@ const PENDING: &[&str] = &[
     "EOR.w",
     "EORItoCCR",
     "EORItoSR",
-    "EXG",
     "EXT.l",
     "EXT.w",
     "JMP",
     "JSR",
-    "LINK",
     "LSL.b",
     "LSL.l",
     "LSL.w",
     "LSR.b",
     "LSR.l",
     "LSR.w",
-    "MOVEM.l",
-    "MOVEM.w",
-    "MOVEP.l",
-    "MOVEP.w",
     "MOVEfromSR",
     "MOVEfromUSP",
     "MOVEtoCCR",
@@ -120,14 +114,12 @@ const PENDING: &[&str] = &[
     "SUBX.b",
     "SUBX.l",
     "SUBX.w",
-    "SWAP",
     "Scc",
     "TAS",
     "TRAPV",
     "TST.b",
     "TST.l",
     "TST.w",
-    "UNLINK",
 ];
 
 /// Cases that are allowed to differ, as (case name, reason).
@@ -153,6 +145,14 @@ fixture! {
     movea_l: "MOVEA.l";
     lea: "LEA";
     pea: "PEA";
+    movem_w: "MOVEM.w";
+    movem_l: "MOVEM.l";
+    movep_w: "MOVEP.w";
+    movep_l: "MOVEP.l";
+    exg: "EXG";
+    swap: "SWAP";
+    link: "LINK";
+    unlink: "UNLINK";
 }
 
 #[test]

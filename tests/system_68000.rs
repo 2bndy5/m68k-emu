@@ -41,3 +41,16 @@ fn user_mode_uses_user_function_codes() {
         }]
     ));
 }
+
+#[test]
+fn modified_next_instruction_runs_from_prefetch() {
+    // $1000: MOVE.W D0,(A0)   A0 = $1002, D0 = $7201 (MOVEQ #1,D1)
+    // $1002: MOVEQ #2,D1      overwritten in RAM after it was prefetched
+    let mut cpu = running_at(0x1000, &[0x3080, 0x7202, 0x4E71]);
+    set_d(&mut cpu, 0, 0x7201);
+    set_a(&mut cpu, 0, 0x1002);
+    cpu.step();
+    cpu.step();
+    assert_eq!(cpu.bus.word(0x1002), 0x7201);
+    assert_eq!(d(&cpu, 1), 2);
+}

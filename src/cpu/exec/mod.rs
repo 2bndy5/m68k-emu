@@ -18,6 +18,12 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
             OpCode::MoveQ(opcode) => self.moveq(opcode),
             OpCode::Lea(opcode) => self.lea(opcode),
             OpCode::Pea(ea) => self.pea(ea),
+            OpCode::MoveM(opcode) => self.movem(opcode),
+            OpCode::MoveP(opcode) => self.movep(opcode),
+            OpCode::Exg(opcode) => self.exg(opcode),
+            OpCode::Swap(opcode) => self.swap(opcode),
+            OpCode::Link(opcode) => self.link(opcode),
+            OpCode::Unlink(opcode) => self.unlink(opcode),
             _ => self.reject_instruction(vector::ILLEGAL_INSTRUCTION),
         }
     }

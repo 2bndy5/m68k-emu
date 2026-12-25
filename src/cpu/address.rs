@@ -71,13 +71,7 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
                 self.idle(2);
                 self.predecrement(register, size)
             }
-            _ => {
-                let address = self.control_address(mode)?;
-                if has_extension(mode) {
-                    self.next_word()?;
-                }
-                address
-            }
+            _ => self.address_and_extension(mode)?,
         };
         Ok(Operand::Memory { address, mode })
     }
@@ -122,6 +116,15 @@ impl<B: M68kBus, D: M68kDebugger> M68k<B, D> {
             | AddressMode::AddressWithPreDecrement(register) => self.address_register(register),
             AddressMode::Immediate => extension_address,
         })
+    }
+
+    /// Calculates an address and takes all its extension words.
+    pub(super) fn address_and_extension(&mut self, mode: AddressMode) -> Exec<u32> {
+        let address = self.control_address(mode)?;
+        if has_extension(mode) {
+            self.next_word()?;
+        }
+        Ok(address)
     }
 
     /// Adds the index and displacement of the queued extension word.
@@ -203,7 +206,7 @@ fn read_pc_offset(mode: AddressMode, size: Size) -> i32 {
     }
 }
 
-fn space_of(mode: AddressMode) -> Space {
+pub(super) fn space_of(mode: AddressMode) -> Space {
     match mode {
         AddressMode::PCWithDisplacement | AddressMode::PCWithIndex => Space::Program,
         _ => Space::Data,
